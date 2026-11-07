@@ -48,7 +48,7 @@ def render() -> None:
         jobs = jobs_overview(session, iid)
         runs = recovery_runs(session, iid)
 
-    st.markdown("# 📈 Analytics & Comparison")
+    st.markdown("# Analytics & Performance")
     st.caption("Deep-dive into schedule performance, version comparison, and efficiency metrics")
 
     if not sched:
@@ -59,7 +59,7 @@ def render() -> None:
     entries = sched["entries"]
 
     # ---- Version comparison ----
-    st.markdown("## 📋 Version-to-Version Comparison")
+    st.markdown("## Schedule Version Comparison")
 
     if len(versions) >= 2:
         vc1, vc2 = st.columns(2)
@@ -89,7 +89,7 @@ def render() -> None:
 
         # Version trend chart
         st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown("### 📊 Makespan & Tardiness Across Versions")
+        st.markdown("### Makespan & Tardiness Across Versions")
 
         sorted_versions = sorted(versions, key=lambda v: v["version_number"])
         fig_trend = go.Figure()
@@ -113,20 +113,20 @@ def render() -> None:
         fig_trend.update_layout(
             title="Schedule Quality Trend",
             xaxis_title="Version",
-            yaxis=dict(title="Makespan (min)", titlefont=dict(color=ACCENT_BLUE)),
-            yaxis2=dict(title="Tardiness", titlefont=dict(color=ACCENT_ROSE),
+            yaxis=dict(title=dict(text="Makespan (min)", font=dict(color=ACCENT_BLUE))),
+            yaxis2=dict(title=dict(text="Tardiness", font=dict(color=ACCENT_ROSE)),
                         overlaying="y", side="right"),
             height=380,
         )
         apply_plotly_theme(fig_trend)
-        st.plotly_chart(fig_trend, use_container_width=True)
+        st.plotly_chart(fig_trend, width='stretch')
     else:
         st.info("Need at least 2 schedule versions for comparison. Run a recovery to create a new version.")
 
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ---- Machine utilization analysis ----
-    st.markdown("## 🔧 Machine Utilization Deep Dive")
+    st.markdown("## Machine Utilization Analysis")
 
     _v = lambda obj, k: obj.get(k) if isinstance(obj, dict) else getattr(obj, k)
 
@@ -172,7 +172,7 @@ def render() -> None:
             showlegend=False,
         )
         apply_plotly_theme(fig_radar)
-        st.plotly_chart(fig_radar, use_container_width=True)
+        st.plotly_chart(fig_radar, width='stretch')
 
         # Average utilization
         avg_util = sum(utilizations) / len(utilizations) if utilizations else 0
@@ -186,7 +186,7 @@ def render() -> None:
 
         # Bottleneck identification
         st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown("### 🔍 Bottleneck Analysis")
+        st.markdown("### Bottleneck Analysis")
 
         bottleneck_data = []
         for m_name in m_names:
@@ -202,11 +202,11 @@ def render() -> None:
             })
 
         bottleneck_data.sort(key=lambda x: x["Utilization %"], reverse=True)
-        st.dataframe(bottleneck_data, use_container_width=True, hide_index=True)
+        st.dataframe(bottleneck_data, width='stretch', hide_index=True)
 
     # ---- Recovery run analytics ----
     st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown("## 🔄 Recovery Run Analytics")
+    st.markdown("## Recovery Run Analytics")
 
     if runs:
         committed = sum(1 for r in runs if r.get("status") == "COMMITTED")
@@ -247,7 +247,7 @@ def render() -> None:
             height=350,
         )
         apply_plotly_theme(fig_status)
-        st.plotly_chart(fig_status, use_container_width=True)
+        st.plotly_chart(fig_status, width='stretch')
 
         # Run timeline
         st.markdown("### ⏱️ Recovery Run Timeline")
@@ -265,7 +265,7 @@ def render() -> None:
                 })
 
         if run_timeline:
-            st.dataframe(run_timeline, use_container_width=True, hide_index=True)
+            st.dataframe(run_timeline, width='stretch', hide_index=True)
     else:
         st.info("No recovery runs recorded yet. Use the Recovery Pipeline to create one.")
 
@@ -281,3 +281,4 @@ def render() -> None:
     h2.metric("Workers Available", f"{workers_avail}/{len(workers)}")
     h3.metric("Active Jobs", sum(1 for j in jobs if _v(j, "status") == "ACTIVE"))
     h4.metric("Blocked Jobs", sum(1 for j in jobs if _v(j, "status") == "BLOCKED"))
+

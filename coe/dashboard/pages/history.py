@@ -180,9 +180,9 @@ def render() -> None:
             height=380,
         )
         apply_plotly_theme(fig_avg)
-        st.plotly_chart(fig_avg, use_container_width=True)
+        st.plotly_chart(fig_avg, width='stretch')
 
-        st.dataframe(avg_data, use_container_width=True, hide_index=True)
+        st.dataframe(avg_data, width='stretch', hide_index=True)
     else:
         st.info("No timing data available from recovery runs.")
 
@@ -232,4 +232,5 @@ def _render_timings(node_timings_json) -> None:
             height=320,
         )
         apply_plotly_theme(fig)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width='stretch')
+

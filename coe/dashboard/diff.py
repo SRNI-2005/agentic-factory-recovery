@@ -201,3 +201,4 @@ def schedule_frames(
     frames.append(_build_figure(final_rows, title="Final schedule"))
 
     return frames
+

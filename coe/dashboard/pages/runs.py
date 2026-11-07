@@ -81,5 +81,6 @@ def _render_timings(node_timings_json) -> None:
         st.subheader("Per-node wall-clock")
         st.plotly_chart(
             px.bar(pairs, x="node", y="seconds", title="Per-node wall-clock"),
-            use_container_width=True,
+            width='stretch',
         )
+

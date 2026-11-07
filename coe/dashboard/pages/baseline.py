@@ -49,13 +49,13 @@ def render() -> None:
         jobs = jobs_overview(session, iid)
         per_day = jobs_per_day(session, iid)
 
-    st.markdown("# ⚙️ Baseline Schedule")
+    st.markdown("# Production Schedule")
     st.caption(f"Instance: **{instance_name}** — CP-SAT optimized production schedule")
 
     if sched is None:
         st.markdown(glass_card("""
             <div style="text-align: center; padding: 2rem;">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
+                
                 <div style="font-weight: 600; color: #e2e8f0; font-size: 1.2rem;">
                     No Active Schedule
                 </div>
@@ -85,9 +85,9 @@ def render() -> None:
     with c2:
         st.markdown(kpi_card(str(v_status), "Solver Status", ACCENT_CYAN), unsafe_allow_html=True)
     with c3:
-        st.markdown(kpi_card(str(v_makespan), "Makespan (min)", ACCENT_EMERALD), unsafe_allow_html=True)
+        st.markdown(kpi_card(f"{v_makespan} min", "Makespan", ACCENT_EMERALD), unsafe_allow_html=True)
     with c4:
-        st.markdown(kpi_card(str(v_tard), "Tardiness", ACCENT_AMBER), unsafe_allow_html=True)
+        st.markdown(kpi_card(str(v_tard), "Tardiness (weighted)", ACCENT_AMBER), unsafe_allow_html=True)
     with c5:
         st.markdown(kpi_card(str(len(entries)), "Entries", ACCENT_ROSE), unsafe_allow_html=True)
 
@@ -99,14 +99,14 @@ def render() -> None:
 
     # ---- Gantt chart ----
     tab_gantt, tab_util, tab_worker, tab_timeline, tab_versions = st.tabs([
-        "📊 Gantt Chart", "🔧 Machine Utilization", "👷 Worker Assignments",
-        "📅 Job Timeline", "📋 Version History",
+        "Gantt Chart", "Machine Utilization", "Worker Assignments",
+        "Job Timeline", "Version History",
     ])
 
     with tab_gantt:
-        st.markdown("## 📊 Interactive Gantt Chart")
+        st.markdown("## Production Gantt Chart")
 
-        # Build data
+        # Build data - integer minutes for x-axis
         gantt_rows = []
         for e in entries:
             start = int(e["start_time"])
@@ -120,15 +120,13 @@ def render() -> None:
             worker = e.get("worker_name") or "—"
             gantt_rows.append(dict(
                 Machine=machine, Task=label, Worker=worker, Job=job,
-                Start=pd.Timestamp("2024-01-01") + pd.Timedelta(minutes=start),
-                Finish=pd.Timestamp("2024-01-01") + pd.Timedelta(minutes=end),
-                Duration=end - start,
+                Start=start, Finish=end, Duration=end - start,
             ))
 
         df = pd.DataFrame(gantt_rows)
 
         # Filter options
-        with st.expander("🔍 Filter Options", expanded=False):
+        with st.expander("Filter Options", expanded=False):
             fc1, fc2 = st.columns(2)
             with fc1:
                 sel_machines = st.multiselect(
@@ -146,22 +144,73 @@ def render() -> None:
                 )
         df_filtered = df[df["Machine"].isin(sel_machines) & df["Job"].isin(sel_jobs)] if (sel_machines and sel_jobs) else df
 
-        # Gantt
-        fig = px.timeline(
-            df_filtered, x_start="Start", x_end="Finish", y="Machine",
-            color="Job", hover_data=["Worker", "Duration", "Task"],
-            title="Production Schedule — Gantt Chart",
-        )
-        fig.update_yaxes(autorange="reversed")
+        # Gantt - horizontal bars with integer-minute x-axis
+        _g_palette = [
+            "#6366f1", "#22d3ee", "#10b981", "#f59e0b", "#f43f5e",
+            "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#a78bfa",
+            "#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b",
+            "#e377c2", "#7f7f7f", "#bcbd22", "#17becf", "#aec7e8",
+        ]
+        _jobs_s = sorted(df_filtered["Job"].unique())
+        _jcolor = {j: _g_palette[i % len(_g_palette)] for i, j in enumerate(_jobs_s)}
+        _machs_s = sorted(df_filtered["Machine"].unique(), reverse=True)
+
+        fig = go.Figure()
+        for _m in _machs_s:
+            _mdf = df_filtered[df_filtered["Machine"] == _m]
+            fig.add_trace(go.Bar(
+                name=_m,
+                x=_mdf["Duration"].tolist(),
+                y=[_m] * len(_mdf),
+                base=_mdf["Start"].tolist(),
+                orientation="h",
+                marker=dict(
+                    color=[_jcolor[j] for j in _mdf["Job"]],
+                    line=dict(color="rgba(0,0,0,0)", width=0),
+                ),
+                text=[f"{r['Job']} [{r['Worker']}]" for _, r in _mdf.iterrows()],
+                textposition="inside",
+                textfont=dict(size=9, color="white"),
+                insidetextanchor="middle",
+                customdata=[[r["Task"], r["Worker"], r["Duration"]] for _, r in _mdf.iterrows()],
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b><br>"
+                    "Worker: %{customdata[1]}<br>"
+                    "Duration: %{customdata[2]} min<br>"
+                    "Start: %{base} min · End: %{x} min"
+                    "<extra>%{y}</extra>"
+                ),
+                showlegend=False,
+            ))
+        for _j in _jobs_s:
+            fig.add_trace(go.Bar(
+                name=_j, x=[0], y=[_machs_s[0]], base=[0],
+                orientation="h", marker=dict(color=_jcolor[_j]),
+                showlegend=True, hoverinfo="skip", width=0,
+            ))
         fig.update_layout(
-            height=max(400, len(df_filtered["Machine"].unique()) * 50 + 120),
-            legend=dict(font=dict(size=10)),
+            title="Production Schedule — Gantt Chart (minutes from shift start)",
+            xaxis=dict(
+                title="Time (min from shift start)",
+                range=[0, df_filtered["Finish"].max() * 1.02],
+                gridcolor="rgba(99,130,255,0.08)",
+            ),
+            yaxis=dict(title=None, gridcolor="rgba(99,130,255,0.08)"),
+            barmode="overlay",
+            height=max(400, len(_machs_s) * 50 + 120),
+            legend=dict(
+                title=dict(text="Jobs", font=dict(size=11, color="#94a3b8")),
+                orientation="v", yanchor="top", y=1, xanchor="left", x=1.01,
+                font=dict(size=9, color="#e2e8f0"),
+                bgcolor="rgba(17, 22, 56, 0.6)",
+                bordercolor="rgba(99, 130, 255, 0.18)", borderwidth=1,
+            ),
         )
         apply_plotly_theme(fig)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width='stretch')
 
         # Stats under gantt
-        st.markdown("### 📊 Schedule Statistics")
+        st.markdown("### Schedule Statistics")
         sc1, sc2, sc3, sc4 = st.columns(4)
         sc1.metric("Total Operations", len(entries))
         sc2.metric("Unique Machines", len(df["Machine"].unique()))
@@ -170,7 +219,7 @@ def render() -> None:
 
     # ---- Machine utilization ----
     with tab_util:
-        st.markdown("## 🔧 Machine Utilization Analysis")
+        st.markdown("## Machine Utilization Analysis")
 
         machine_util = {}
         for _, row_data in df.iterrows():
@@ -215,7 +264,7 @@ def render() -> None:
             height=400,
         )
         apply_plotly_theme(fig_util)
-        st.plotly_chart(fig_util, use_container_width=True)
+        st.plotly_chart(fig_util, width='stretch')
 
         # Busy vs idle stacked
         fig_stacked = go.Figure()
@@ -239,7 +288,7 @@ def render() -> None:
             height=380,
         )
         apply_plotly_theme(fig_stacked)
-        st.plotly_chart(fig_stacked, use_container_width=True)
+        st.plotly_chart(fig_stacked, width='stretch')
 
         # Ops per machine
         fig_ops = go.Figure(data=[go.Bar(
@@ -257,11 +306,11 @@ def render() -> None:
             height=320,
         )
         apply_plotly_theme(fig_ops)
-        st.plotly_chart(fig_ops, use_container_width=True)
+        st.plotly_chart(fig_ops, width='stretch')
 
     # ---- Worker assignments ----
     with tab_worker:
-        st.markdown("## 👷 Worker Assignment Analysis")
+        st.markdown("## Worker Assignment Analysis")
 
         worker_assignments = {}
         for _, row_data in df.iterrows():
@@ -295,7 +344,7 @@ def render() -> None:
                 height=380,
             )
             apply_plotly_theme(fig_wload)
-            st.plotly_chart(fig_wload, use_container_width=True)
+            st.plotly_chart(fig_wload, width='stretch')
 
             # Worker-machine heatmap
             all_w = sorted(worker_assignments.keys())
@@ -325,13 +374,13 @@ def render() -> None:
                 height=max(300, len(all_w) * 35 + 100),
             )
             apply_plotly_theme(fig_heat)
-            st.plotly_chart(fig_heat, use_container_width=True)
+            st.plotly_chart(fig_heat, width='stretch')
         else:
             st.info("No worker assignments in the current schedule.")
 
     # ---- Job timeline ----
     with tab_timeline:
-        st.markdown("## 📅 Job Timeline")
+        st.markdown("## Job Timeline")
 
         job_spans = {}
         for _, row_data in df.iterrows():
@@ -370,11 +419,11 @@ def render() -> None:
                 height=max(400, len(job_spans) * 25 + 100),
             )
             apply_plotly_theme(fig_tl)
-            st.plotly_chart(fig_tl, use_container_width=True)
+            st.plotly_chart(fig_tl, width='stretch')
 
         # Deadlines per day
         if per_day:
-            st.markdown("### 📅 Job Deadlines by Day")
+            st.markdown("### Job Deadlines by Day")
             days = sorted(per_day.keys())
             counts = [len(per_day[d]) for d in days]
             fig_pd = go.Figure(data=[go.Bar(
@@ -390,17 +439,17 @@ def render() -> None:
                 height=300,
             )
             apply_plotly_theme(fig_pd)
-            st.plotly_chart(fig_pd, use_container_width=True)
+            st.plotly_chart(fig_pd, width='stretch')
 
     # ---- Version history ----
     with tab_versions:
-        st.markdown("## 📋 Schedule Version History")
+        st.markdown("## Schedule Version History")
         if versions:
             for v in versions:
                 is_current = v["version_number"] == ver.get("version_number")
                 border_color = "rgba(99,102,241,0.5)" if is_current else "rgba(99,130,255,0.15)"
-                badge = "🟢 ACTIVE" if is_current else "⚪ Historical"
-                rb = " · 🔙 Rolled back" if v["rolled_back"] else ""
+                badge = "ACTIVE" if is_current else "Historical"
+                rb = " · Rolled back" if v["rolled_back"] else ""
 
                 st.markdown(f"""
                 <div class="glass-card" style="border-color: {border_color}; margin-bottom: 0.8rem;">
@@ -427,3 +476,4 @@ def render() -> None:
                 """, unsafe_allow_html=True)
         else:
             st.info("No version history available.")
+

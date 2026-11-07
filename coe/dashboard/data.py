@@ -59,3 +59,36 @@ def fidelity_report(path: Path = Path("benchmark_report.json")) -> dict | None:
     if not path.exists():
         return None
     return json.loads(path.read_text())
+
+
+def quantum_benchmark_report(
+    path: Path = Path("quantum_benchmark.json"),
+) -> dict | None:
+    """Load the Phase 4 quantum benchmark report JSON, if present."""
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text())
+    except (json.JSONDecodeError, OSError):
+        return None
+
+
+def node_latency_summary(node_timings: list[dict]) -> list[dict]:
+    """Summarise per-node latencies for the dashboard latency table.
+
+    Input: state.node_timings list of {node, started_at, ended_at, elapsed_ms}.
+    Returns sorted list of {node, elapsed_ms, pct} dicts.
+    """
+    if not node_timings:
+        return []
+    total = sum(t.get("elapsed_ms", 0) for t in node_timings)
+    out = []
+    for t in node_timings:
+        ms = t.get("elapsed_ms", 0)
+        out.append({
+            "node": t.get("node", "?"),
+            "elapsed_ms": ms,
+            "pct": round(ms / total * 100, 1) if total > 0 else 0,
+        })
+    return sorted(out, key=lambda x: -x["elapsed_ms"])
+

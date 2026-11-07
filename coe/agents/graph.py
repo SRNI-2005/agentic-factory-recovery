@@ -5,6 +5,9 @@ Fixed linear pipeline, one bounded negotiation sub-loop, two bounded
 material-reactive back-edges sharing STRATEGY_MAX_ROUNDS via round_count
 plus a single-intervention-pass guard. LLM nodes: translate / strategy /
 explain only (criterion 11).
+
+Phase 5 additions: quantum shadow node (non-authoritative, research-only),
+per-node latency instrumentation (node_timings list on state).
 """
 import time
 
@@ -108,6 +111,82 @@ def make_verify_node():
     return _node
 
 
+# ---------- Phase 5: Quantum Shadow Node ----------
+
+def make_quantum_shadow_node():
+    """Non-authoritative quantum research node (Phase 5 §4).
+
+    Runs the Phase 4 quantum pipeline on a micro-instance extracted from
+    the committed solution.  Results are stored in state.quantum_shadow_json
+    for dashboard display only — the CP-SAT solution is never overridden.
+    Failures are silently swallowed (shadow = best-effort).
+    """
+    def _node(state: RecoveryState) -> RecoveryState:
+        cfg = get_settings()
+        if not cfg.quantum_shadow_enabled:
+            return state
+
+        try:
+            from coe.quantum.extractor import extract_micro_instance
+            from coe.quantum.benchmark import run_benchmark
+
+            micro = extract_micro_instance(state.instance_name)
+            if micro is None:
+                return state.model_copy(update={
+                    "quantum_shadow_json": {"status": "NO_DATA",
+                                            "detail": "no micro-instance extracted"}
+                })
+
+            report = run_benchmark(micro)
+            return state.model_copy(update={
+                "quantum_shadow_json": {
+                    "status": "OK",
+                    "report": {
+                        "num_variables": report.num_variables,
+                        "optimal_cost": report.optimal_cost,
+                        "qaoa_best_cost": report.qaoa_best_cost,
+                        "approximation_ratio": report.approximation_ratio,
+                        "cpsat_makespan": report.cpsat_makespan,
+                        "qaoa_makespan": report.qaoa_makespan,
+                        "depths_tested": [d.p for d in report.depth_results],
+                        "calibration_passed": report.calibration.separation_ok
+                        if report.calibration else False,
+                        "best_depth": report.best_depth,
+                    }
+                }
+            })
+        except Exception as exc:
+            return state.model_copy(update={
+                "quantum_shadow_json": {
+                    "status": "ERROR",
+                    "detail": f"{type(exc).__name__}: {exc}"
+                }
+            })
+
+    return _node
+
+
+# ---------- Latency Instrumentation Wrapper ----------
+
+def _timed_node(name: str, fn):
+    """Wrap a node function with monotonic-clock timing, appending
+    {node, started_at, ended_at, elapsed_ms} to state.node_timings."""
+    def _wrapper(state: RecoveryState) -> RecoveryState:
+        t0 = time.monotonic()
+        result = fn(state)
+        t1 = time.monotonic()
+        timing = {
+            "node": name,
+            "started_at": t0,
+            "ended_at": t1,
+            "elapsed_ms": round((t1 - t0) * 1000, 2),
+        }
+        existing = list(result.node_timings) if result.node_timings else []
+        existing.append(timing)
+        return result.model_copy(update={"node_timings": existing})
+    return _wrapper
+
+
 def build_graph(client, *, max_retries: int | None = None):
     """Assemble §3.1. ``max_retries`` threads the runner's override into
     every LLM-retry loop (translate/strategy); None = settings default."""
@@ -126,21 +205,28 @@ def build_graph(client, *, max_retries: int | None = None):
     def route_entry(state):
         return "ingest" if state.source_message_id else "translate"
 
+    cfg = get_settings()
+
     g = StateGraph(RecoveryState)
     g.add_node("entry", lambda s: s)
-    g.add_node("translate", translate_node)
-    g.add_node("ingest", _ingest_node)
-    g.add_node("machine_agent", machine_agent_node)
-    g.add_node("production_agent", production_agent_node)
-    g.add_node("inventory_agent", inventory_agent_node)
-    g.add_node("worker_agent", worker_agent_node)
-    g.add_node("strategy", strategy_node)
-    g.add_node("manager_compile", run_manager_compile)
-    g.add_node("solve_node", make_solve_node())
-    g.add_node("gate_node", make_gate_node())
-    g.add_node("commit_node", make_commit_node())
-    g.add_node("verify_node", make_verify_node())
-    g.add_node("explain_node", make_explain_node(client))
+    g.add_node("translate", _timed_node("translate", translate_node))
+    g.add_node("ingest", _timed_node("ingest", _ingest_node))
+    g.add_node("machine_agent", _timed_node("machine_agent", machine_agent_node))
+    g.add_node("production_agent", _timed_node("production_agent", production_agent_node))
+    g.add_node("inventory_agent", _timed_node("inventory_agent", inventory_agent_node))
+    g.add_node("worker_agent", _timed_node("worker_agent", worker_agent_node))
+    g.add_node("strategy", _timed_node("strategy", strategy_node))
+    g.add_node("manager_compile", _timed_node("manager_compile", run_manager_compile))
+    g.add_node("solve_node", _timed_node("solve_node", make_solve_node()))
+    g.add_node("gate_node", _timed_node("gate_node", make_gate_node()))
+    g.add_node("commit_node", _timed_node("commit_node", make_commit_node()))
+    g.add_node("verify_node", _timed_node("verify_node", make_verify_node()))
+    g.add_node("explain_node", _timed_node("explain_node", make_explain_node(client)))
+
+    # Phase 5: quantum shadow node (conditional)
+    if cfg.quantum_shadow_enabled:
+        g.add_node("quantum_shadow", _timed_node("quantum_shadow",
+                                                   make_quantum_shadow_node()))
 
     g.add_edge(START, "entry")
     g.add_conditional_edges("entry", route_entry,
@@ -165,7 +251,14 @@ def build_graph(client, *, max_retries: int | None = None):
     g.add_edge("commit_node", "verify_node")
     g.add_conditional_edges("verify_node", route_after_verify,
                             {"explain_node": "explain_node", "END": END})
-    g.add_edge("explain_node", END)
+
+    # Phase 5: quantum shadow fires after explain, before END
+    if cfg.quantum_shadow_enabled:
+        g.add_edge("explain_node", "quantum_shadow")
+        g.add_edge("quantum_shadow", END)
+    else:
+        g.add_edge("explain_node", END)
+
     return g.compile()
 
 

@@ -85,7 +85,7 @@ def render() -> None:
             ))
             fig_corpus.update_layout(height=280)
             apply_plotly_theme(fig_corpus)
-            st.plotly_chart(fig_corpus, use_container_width=True)
+            st.plotly_chart(fig_corpus, width='stretch')
 
         with g2:
             fig_exact = go.Figure(go.Indicator(
@@ -113,7 +113,7 @@ def render() -> None:
             ))
             fig_exact.update_layout(height=280)
             apply_plotly_theme(fig_exact)
-            st.plotly_chart(fig_exact, use_container_width=True)
+            st.plotly_chart(fig_exact, width='stretch')
 
     # ---- Per-case data ----
     cases = report.get("cases", [])
@@ -131,7 +131,7 @@ def render() -> None:
                 }
                 for c in cases
             ],
-            use_container_width=True,
+            width='stretch',
             hide_index=True,
         )
 
@@ -160,7 +160,7 @@ def render() -> None:
                 height=380,
             )
             apply_plotly_theme(fig_cases)
-            st.plotly_chart(fig_cases, use_container_width=True)
+            st.plotly_chart(fig_cases, width='stretch')
 
     # ---- Strategy comparison ----
     strategy = report.get("strategy", {})
@@ -213,3 +213,4 @@ def render() -> None:
     st.caption(
         "CP-SAT / QAOA comparison tables arrive with P4/P5."
     )
+

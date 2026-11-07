@@ -107,7 +107,7 @@ def _render_workbook_controls(instance_name: str, instance_id: int) -> None:
                              "Error": e["message"]}
                             for e in shown
                         ],
-                        use_container_width=True,
+                        width='stretch',
                         hide_index=True,
                     )
                 else:
@@ -165,7 +165,7 @@ def _render_schedule(container, schedule_data, versions):
                     }
                     for v in versions
                 ],
-                use_container_width=True,
+                width='stretch',
                 hide_index=True,
             )
 
@@ -245,7 +245,7 @@ def _render_gantt(entries):
     fig.update_layout(barmode="overlay", showlegend=True,
                       height=max(300, len(machines) * 50 + 100))
     import streamlit as st
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width='stretch')
 
 
 # ------------------------------------------------------------------
@@ -275,7 +275,7 @@ def _render_materials(container, materials, instance_name: str):
                              "Source": r["source"]}
                             for r in m["receipts"]
                         ],
-                        use_container_width=True,
+                        width='stretch',
                         hide_index=True,
                     )
 
@@ -314,7 +314,7 @@ def _render_machines(container, machines, instance_name: str):
                 }
                 for m in machines
             ],
-            use_container_width=True,
+            width='stretch',
             hide_index=True,
         )
 
@@ -363,7 +363,7 @@ def _render_workers(container, workers, instance_name: str):
                 }
                 for w in workers
             ],
-            use_container_width=True,
+            width='stretch',
             hide_index=True,
         )
 
@@ -414,7 +414,7 @@ def _render_jobs_day(container, jobs, per_day, instance_name: str):
                     }
                     for j in jobs
                 ],
-                use_container_width=True,
+                width='stretch',
                 hide_index=True,
             )
 
@@ -450,4 +450,5 @@ def _render_jobs_day(container, jobs, per_day, instance_name: str):
         df = pd.DataFrame({"Day": days, "Jobs with deadline": counts})
         fig = px.bar(df, x="Day", y="Jobs with deadline")
         fig.update_layout(xaxis_title="Day", yaxis_title="Job count")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width='stretch')
+

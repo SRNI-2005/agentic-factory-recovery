@@ -208,8 +208,6 @@ def _run_recover(args, client=None) -> None:
 
     s = get_settings()
     if client is None:
-        # §9: fail fast BEFORE the graph starts (production path only;
-        # injected clients are test doubles and skip the check).
         try:
             from coe.agents.llm_client import require_llm_config
 
@@ -223,7 +221,7 @@ def _run_recover(args, client=None) -> None:
 
     from coe.agents.graph import execute_recovery
 
-    w = _weight_overrides(args)   # parser parity with solve; inert until needed
+    w = _weight_overrides(args)
     outcome = execute_recovery(
         args.instance, trigger="CLI", narrative=narrative,
         reference_clock=args.at,
@@ -274,6 +272,93 @@ def _run_benchmark(args, client=None) -> None:
           "-> benchmark_report.json")
 
 
+# ---------- Phase 4: quantum CLI ----------
+
+def _run_quantum(args) -> None:
+    """Dispatch quantum subcommands."""
+    from coe.config import get_settings
+
+    cfg = get_settings()
+
+    if args.quantum_cmd == "extract":
+        from coe.quantum.extractor import extract_micro_instance
+
+        out = Path(args.out)
+        micro = extract_micro_instance(args.instance, output_path=out)
+        if micro is None:
+            raise SystemExit("extraction failed: no suitable micro-instance")
+        print(f"extracted micro-instance -> {out}  "
+              f"({len(micro.jobs)} jobs, {len(micro.machines)} machines, "
+              f"hash={micro.fixture_hash[:12]}...)")
+
+    elif args.quantum_cmd == "calibrate":
+        from coe.quantum.extractor import load_micro_instance
+        from coe.quantum.calibration import calibrate
+
+        micro = load_micro_instance(Path(args.fixture))
+        result = calibrate(micro, var_ceiling=cfg.quantum_var_ceiling)
+        print(f"calibration: selected_p_sum={result.selected_p_sum:.2f} "
+              f"selected_p_pair={result.selected_p_pair:.2f} "
+              f"method={result.method}")
+
+    elif args.quantum_cmd == "solve":
+        from coe.quantum.extractor import load_micro_instance
+        from coe.quantum.qubo_builder import build_qubo
+        from coe.quantum.qaoa_runner import run_qaoa
+
+        micro = load_micro_instance(Path(args.fixture))
+        qubo = build_qubo(micro, var_ceiling=cfg.quantum_var_ceiling)
+        res = run_qaoa(qubo, p=args.p, seed=cfg.quantum_seed,
+                       shots=cfg.quantum_shots,
+                       max_iter=cfg.quantum_optimizer_max_iter)
+        best_bits_str = "".join(str(b) for b in res.samples[0][0]) if res.samples else "none"
+        print(f"QAOA p={args.p}: status={res.optimizer_status} "
+              f"fun={res.fun:.4f} "
+              f"best_bits={best_bits_str} "
+              f"optimize={res.optimize_seconds:.2f}s "
+              f"sample={res.sample_seconds:.2f}s")
+
+    elif args.quantum_cmd == "benchmark":
+        from coe.quantum.benchmark import run_benchmark
+
+        out = Path(args.out)
+        report = run_benchmark(Path(args.fixture), output_path=out)
+        n_vars = report.instance_identity.get("variable_count", "?")
+        print(f"quantum benchmark: {n_vars} vars, "
+              f"hash={report.determinism_hash[:12]}... -> {out}")
+
+
+# ---------- Phase 5: e2e benchmark / publish ----------
+
+def _run_e2e_benchmark(args) -> None:
+    """E2E benchmark harness (Phase 5 §5)."""
+    from coe.config import get_settings
+    from coe.benchmark.harness import run_e2e_benchmark, publish_bundle
+
+    cfg = get_settings()
+    if args.e2e_cmd == "e2e":
+        repeats = args.repeats if args.repeats is not None else cfg.e2e_repeats
+        seed = args.seed if args.seed is not None else cfg.default_seed
+        results = run_e2e_benchmark(
+            corpus_dir=Path(args.corpus),
+            repeats=repeats,
+            seed=seed,
+            with_shadow=args.with_shadow,
+        )
+        import json
+        out = Path("e2e_benchmark.json")
+        out.write_text(json.dumps(results, indent=2, default=str))
+        print(f"e2e benchmark: {len(results.get('rows', []))} stage rows "
+              f"-> {out}")
+
+    elif args.e2e_cmd == "publish":
+        out_dir = Path(args.out) if args.out else Path(cfg.publish_output_dir)
+        bundle = publish_bundle(output_dir=out_dir)
+        manifest = bundle.get("manifest", {})
+        print(f"publication bundle assembled -> {out_dir}  "
+              f"({len(manifest.get('packages', {}))} packages recorded)")
+
+
 def _run_simulate(args) -> None:
     """simulate timeline: clone (default) -> engine walk -> print feed."""
     import uuid
@@ -288,13 +373,10 @@ def _run_simulate(args) -> None:
     except TimelineError as exc:
         raise SystemExit(f"timeline rejected: {exc}")
     except ValidationError as exc:
-        # Deviation vs brief: pydantic schema violations surface as
-        # ValidationError, not TimelineError — both must exit cleanly.
         err = exc.errors()[0]
         loc = ".".join(str(p) for p in err["loc"])
         raise SystemExit(f"timeline rejected: {loc}: {err['msg']}")
     if args.auto_recover is not None:
-        # CLI override: None (= use the timeline's field) passes through.
         tl.auto_recover = args.auto_recover
     from coe.config import get_settings
 
@@ -308,8 +390,7 @@ def _run_simulate(args) -> None:
             raise SystemExit(
                 f"invalid speed: {speed} (instant or a positive integer)")
     inst_name = args.instance or "factory_demo_01"
-    # Pre-flight (order matters): unknown instance first, then the
-    # narrative baseline requirement (§4.4).
+
     from sqlalchemy import text
     from sqlalchemy.orm import Session
 
@@ -337,7 +418,6 @@ def _run_simulate(args) -> None:
     want_clone = s.simulate_clone if args.on_clone is None else args.on_clone
     if want_clone:
         from sqlalchemy.orm import Session
-
         from sqlalchemy.exc import NoResultFound
 
         from coe.db.models.provenance import Instance
@@ -357,21 +437,16 @@ def _run_simulate(args) -> None:
                     session, source,
                     new_name=f"sim-{tl.name}@{uuid.uuid4().hex[:8]}")
             except ForkError as exc:
-                # Deviation vs brief: fork collision also exits as
-                # SystemExit(str), never a traceback.
                 raise SystemExit(f"fork failed: {exc}")
             session.commit()
             inst_name = forked.name
     print(f"simulating '{tl.name}' on {inst_name} at {speed}")
     if not args.llm:
-        # Agentic steps run without any LLM (auto-fix: solver-only
-        # re-plan) — the degraded client answers translate/strategy/
-        # explain deterministically, behind the same protocol.
         from coe.agents.degraded_client import DegradedLLMClient
 
         factory = lambda: DegradedLLMClient()  # noqa: E731
     else:
-        factory = None      # None = live provider (execute_recovery §9)
+        factory = None
     for chunk in walk_timeline(tl, instance_name=inst_name, speed=speed,
                                llm_client_factory=factory,
                                start_index=args.from_index):
@@ -463,6 +538,42 @@ def build_parser() -> argparse.ArgumentParser:
     bf = bm_sub.add_parser("fidelity")
     bf.add_argument("--corpus", required=True)
     bf.add_argument("--seed", type=int, default=None)
+    # Phase 5: e2e benchmark
+    be2e = bm_sub.add_parser("e2e", help="end-to-end benchmark harness (Phase 5)")
+    be2e.add_argument("--corpus", required=True)
+    be2e.add_argument("--repeats", type=int, default=None)
+    be2e.add_argument("--seed", type=int, default=None)
+    be2e.add_argument("--with-shadow", action="store_true", default=False,
+                      dest="with_shadow",
+                      help="enable quantum shadow node during benchmark")
+    # Phase 5: publish
+    bpub = bm_sub.add_parser("publish", help="assemble publication bundle (Phase 5)")
+    bpub.add_argument("--out", default=None)
+
+    # ---- Phase 4: quantum subcommands ----
+    qt = sub.add_parser("quantum",
+                        help="Phase 4 quantum QUBO/QAOA pipeline")
+    qt_sub = qt.add_subparsers(dest="quantum_cmd", required=True)
+
+    qe = qt_sub.add_parser("extract",
+                            help="extract micro-instance from DB scenario")
+    qe.add_argument("--instance", required=True)
+    qe.add_argument("--out", default="micro_instance.json")
+
+    qc = qt_sub.add_parser("calibrate",
+                            help="penalty calibration sweep on a fixture")
+    qc.add_argument("--fixture", required=True)
+
+    qs = qt_sub.add_parser("solve",
+                            help="run QAOA on a micro-instance fixture")
+    qs.add_argument("--fixture", required=True)
+    qs.add_argument("--p", type=int, default=1,
+                    help="QAOA circuit depth (default: 1)")
+
+    qb = qt_sub.add_parser("benchmark",
+                            help="full quantum benchmark (calibrate + sweep + CP-SAT)")
+    qb.add_argument("--fixture", required=True)
+    qb.add_argument("--out", default="quantum_benchmark.json")
 
     sim = sub.add_parser("simulate",
                          help="replay a scripted disruption day")
@@ -632,6 +743,15 @@ def main(argv=None) -> None:
     elif args.group == "benchmark":
         if args.benchmark_cmd == "fidelity":
             _run_benchmark(args)
+        elif args.benchmark_cmd == "e2e":
+            args.e2e_cmd = "e2e"
+            _run_e2e_benchmark(args)
+        elif args.benchmark_cmd == "publish":
+            args.e2e_cmd = "publish"
+            _run_e2e_benchmark(args)
+
+    elif args.group == "quantum":
+        _run_quantum(args)
 
     elif args.group == "simulate":
         _run_simulate(args)

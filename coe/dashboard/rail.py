@@ -89,3 +89,4 @@ def render_rail() -> None:
             rid = e.get("resource") or "?"
             etype = e.get("event_type") or "?"
             st.text(f"{etype} · {rid}")
+

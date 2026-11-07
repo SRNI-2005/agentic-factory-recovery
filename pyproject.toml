@@ -18,6 +18,9 @@ dependencies = [
     "streamlit>=1.45",
     "plotly>=5.24",
     "watchdog>=6.0.0",
+    "scipy>=1.12",
+    "numpy>=1.26",
+    "groq>=1.7.0",
 ]
 
 [dependency-groups]
@@ -38,4 +41,5 @@ markers = [
     "benchmark: Tier 1 MK01 optimality validation (spec §11)",
     "slow: long-running integration pins excluded from the quick gate",
     "llm: live-provider end-to-end tests (opt-in, spec §11 Tier 5)",
+    "quantum: Phase 4 quantum formulation tests",
 ]

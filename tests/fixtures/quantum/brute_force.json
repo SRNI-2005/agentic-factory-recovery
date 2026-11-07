@@ -1,0 +1,56 @@
+{
+  "source_instance": "brute_force_2x2",
+  "machines": ["M1", "M2"],
+  "horizon": 4,
+  "fixture_hash": "brute_force_fixture_v1",
+  "jobs": [
+    {
+      "job_id": "J1",
+      "job_name": "J1",
+      "deadline": 3,
+      "weight": 1.0,
+      "operations": [
+        {
+          "op_id": "J1_O1",
+          "job_id": "J1",
+          "sequence": 0,
+          "alternatives": [
+            {"machine_id": "M1", "processing_time": 1}
+          ]
+        },
+        {
+          "op_id": "J1_O2",
+          "job_id": "J1",
+          "sequence": 1,
+          "alternatives": [
+            {"machine_id": "M2", "processing_time": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "job_id": "J2",
+      "job_name": "J2",
+      "deadline": 3,
+      "weight": 1.0,
+      "operations": [
+        {
+          "op_id": "J2_O1",
+          "job_id": "J2",
+          "sequence": 0,
+          "alternatives": [
+            {"machine_id": "M2", "processing_time": 1}
+          ]
+        },
+        {
+          "op_id": "J2_O2",
+          "job_id": "J2",
+          "sequence": 1,
+          "alternatives": [
+            {"machine_id": "M1", "processing_time": 1}
+          ]
+        }
+      ]
+    }
+  ]
+}

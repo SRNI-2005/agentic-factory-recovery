@@ -29,6 +29,8 @@ class Settings(BaseSettings):
 
     # --- Phase 3 (spec §9) ---
     google_api_key: str | None = None     # read from .env; injected into os.environ for langchain-google-genai
+    openai_api_key: str | None = None
+    groq_api_key: str | None = None
     llm_provider: str | None = None       # no default: fail fast if unset
     llm_model: str | None = None          # no default: fail fast if unset
     llm_temperature: float = 0.0          # reproducibility
@@ -36,6 +38,19 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     benchmark_translation_accuracy: float = 0.90
     recovery_lock_wait_seconds: int = 600
+
+    # --- Phase 4 (quantum formulation, spec §10) ---
+    quantum_max_p: int = 3
+    quantum_shots: int = 1024
+    quantum_seed: int = 42
+    quantum_time_limit_seconds: int = 300
+    quantum_optimizer_max_iter: int = 1000
+    quantum_var_ceiling: int = 24
+
+    # --- Phase 5 (integration & benchmarking, spec §9) ---
+    quantum_shadow_enabled: bool = False
+    e2e_repeats: int = 10
+    publish_output_dir: str = "publication/"
 
 
 @lru_cache

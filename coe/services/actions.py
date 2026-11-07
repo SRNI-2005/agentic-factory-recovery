@@ -97,7 +97,7 @@ def worker_return(instance_name: str, worker_name: str,
 
     return publish_resource_event(
         instance_name=instance_name, resource_kind="WORKER",
-        resource_id=worker_name, event_type="RETURN",
+        resource_id=worker_name, event_type="WORKER_RETURN",
         occurred_at=at if at is not None else 480)
 
 

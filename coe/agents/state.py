@@ -36,3 +36,6 @@ class RecoveryState(BaseModel):
     explanation: str | None = None
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    # --- Phase 5: quantum shadow + latency instrumentation ---
+    quantum_shadow_json: dict | None = None
+    node_timings: list[dict] = Field(default_factory=list)

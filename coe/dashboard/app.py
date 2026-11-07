@@ -1,4 +1,4 @@
-"""Streamlit cockpit entrypoint — V2 professional dashboard."""
+"""Streamlit cockpit entrypoint — COE Factory Recovery Autonomous System."""
 
 
 def main() -> None:
@@ -7,22 +7,15 @@ def main() -> None:
     from coe.dashboard.data import list_instances
     from coe.dashboard.theme import inject_theme
     from coe.dashboard.pages.overview import render as render_overview
-    from coe.dashboard.pages.dataset import render as render_configure
     from coe.dashboard.pages.baseline import render as render_baseline
     from coe.dashboard.pages.disruption import render as render_disruption
-    from coe.dashboard.pages.recovery import render as render_cockpit
+    from coe.dashboard.pages.recovery import render as render_recovery
     from coe.dashboard.pages.analytics import render as render_analytics
-    from coe.dashboard.pages.history import render as render_runs
-    from coe.dashboard.pages.benchmarks import render as render_benchmarks
-    from coe.dashboard.pages.cockpit import render as render_cockpit
-    from coe.dashboard.pages.configure import render as render_configure
-    from coe.dashboard.pages.runs import render as render_runs
-    from coe.dashboard.pages.simulate import render as render_simulate
+    from coe.dashboard.pages.quantum import render as render_quantum
     from coe.db.session import session_scope
 
     st.set_page_config(
-        page_title="COE Factory Recovery — Agentic Autonomous System",
-        page_icon="🏭",
+        page_title="COE Factory Recovery System",
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -32,16 +25,29 @@ def main() -> None:
     # ---- sidebar branding ----
     st.sidebar.markdown("""
     <div style="text-align:center; padding: 1rem 0 0.5rem 0;">
-        <div style="font-size: 2rem;">🏭</div>
-        <div style="font-size: 1.1rem; font-weight: 700;
-             background: linear-gradient(135deg, #6366f1, #22d3ee);
+        <div style="font-size: 1.25rem; font-weight: 800;
+             background: linear-gradient(135deg, #6366f1, #22d3ee, #10b981);
              -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-             background-clip: text; margin-top: 0.3rem;">
-             COE Factory Recovery
+             background-clip: text; letter-spacing: 0.05em;">
+             COE FACTORY RECOVERY
         </div>
         <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.2rem;
-             letter-spacing: 0.1em; text-transform: uppercase;">
-             Agentic Autonomous System
+             letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600;">
+             Autonomous Scheduling Middleware
+        </div>
+        <div style="margin-top: 0.6rem; display: flex; justify-content: center; gap: 0.4rem;">
+            <span style="background: rgba(99,102,241,0.15); color: #818cf8;
+                  border: 1px solid rgba(99,102,241,0.3);
+                  padding: 2px 8px; border-radius: 6px; font-size: 0.65rem;
+                  font-weight: 600;">CP-SAT</span>
+            <span style="background: rgba(34,211,238,0.15); color: #22d3ee;
+                  border: 1px solid rgba(34,211,238,0.3);
+                  padding: 2px 8px; border-radius: 6px; font-size: 0.65rem;
+                  font-weight: 600;">LLM AGENTS</span>
+            <span style="background: rgba(16,185,129,0.15); color: #10b981;
+                  border: 1px solid rgba(16,185,129,0.3);
+                  padding: 2px 8px; border-radius: 6px; font-size: 0.65rem;
+                  font-weight: 600;">QAOA</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -67,9 +73,9 @@ def main() -> None:
     default = "factory_demo_01" if "factory_demo_01" in names else names[0]
 
     st.sidebar.markdown(
-        '<p style="color: #94a3b8; font-size: 0.8rem; font-weight: 600; '
+        '<p style="color: #94a3b8; font-size: 0.75rem; font-weight: 600; '
         'text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem;">'
-        '📋 Active Instance</p>',
+        'Active Instance</p>',
         unsafe_allow_html=True,
     )
     selected = st.sidebar.selectbox(
@@ -92,21 +98,14 @@ def main() -> None:
     start_rail()
     render_rail()
 
-    # ---- page navigation ----
+    # ---- page navigation (compressed, non-redundant, clean) ----
     pages = [
-        st.Page(render_cockpit, title="Cockpit", icon="⚙️", url_path="cockpit", default=True),
-        st.Page(render_configure, title="Configure", icon="🔧", url_path="configure"),
-        st.Page(render_runs, title="Runs", icon="📊", url_path="runs"),
-        st.Page(render_benchmarks, title="Benchmarks", icon="📈", url_path="benchmarks"),
-        st.Page(render_simulate, title="Simulate", icon="🎬", url_path="simulate"),
-        st.Page(render_overview, title="Overview", icon="🏠", url_path="overview", default=True),
-        st.Page(render_configure, title="Configure — Dataset", icon="📊", url_path="dataset"),
-        st.Page(render_baseline, title="Baseline Schedule", icon="⚙️", url_path="baseline"),
-        st.Page(render_disruption, title="Disruption Simulator", icon="💥", url_path="disruption"),
-        st.Page(render_cockpit, title="Cockpit — Recovery", icon="🤖", url_path="recovery"),
-        st.Page(render_analytics, title="Analytics", icon="📈", url_path="analytics"),
-        st.Page(render_runs, title="Runs — History", icon="📋", url_path="history"),
-        st.Page(render_benchmarks, title="Benchmarks", icon="🧪", url_path="benchmarks"),
+        st.Page(render_overview, title="Overview", url_path="overview", default=True),
+        st.Page(render_baseline, title="Production Schedule", url_path="schedule"),
+        st.Page(render_disruption, title="Disruption Simulator", url_path="disruptions"),
+        st.Page(render_recovery, title="AI Recovery Pipeline", url_path="recovery"),
+        st.Page(render_analytics, title="Analytics & History", url_path="analytics"),
+        st.Page(render_quantum, title="Quantum Benchmark", url_path="quantum"),
     ]
     page = st.navigation(pages)
     page.run()

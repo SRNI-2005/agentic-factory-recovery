@@ -114,7 +114,7 @@ def render() -> None:
             height=300,
         )
         apply_plotly_theme(fig)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width='stretch')
 
     # ---------- WORKERS ----------
     with tab_w:
@@ -165,7 +165,7 @@ def render() -> None:
                 showlegend=False,
             )
             apply_plotly_theme(fig)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width='stretch')
 
         # Role distribution
         roles = [_wv(w, "role") or "General" for w in workers]
@@ -184,7 +184,7 @@ def render() -> None:
         )])
         fig_roles.update_layout(title="Role Distribution", height=300)
         apply_plotly_theme(fig_roles)
-        st.plotly_chart(fig_roles, use_container_width=True)
+        st.plotly_chart(fig_roles, width='stretch')
 
     # ---------- JOBS ----------
     with tab_j:
@@ -217,7 +217,7 @@ def render() -> None:
                     "Status": _jv(j, "status"),
                     "Operations": _jv(j, "ops"),
                 })
-            st.dataframe(job_data, use_container_width=True, hide_index=True, height=400)
+            st.dataframe(job_data, width='stretch', hide_index=True, height=400)
 
         # Operations per job chart
         st.markdown("<br>", unsafe_allow_html=True)
@@ -243,7 +243,7 @@ def render() -> None:
                 height=350,
             )
             apply_plotly_theme(fig_ops)
-            st.plotly_chart(fig_ops, use_container_width=True)
+            st.plotly_chart(fig_ops, width='stretch')
 
         # Priority distribution
         st.markdown("### Priority Distribution")
@@ -265,7 +265,7 @@ def render() -> None:
                 height=280,
             )
             apply_plotly_theme(fig_pri)
-            st.plotly_chart(fig_pri, use_container_width=True)
+            st.plotly_chart(fig_pri, width='stretch')
 
         # Job status distribution
         st.markdown("### Job Status Distribution")
@@ -284,7 +284,7 @@ def render() -> None:
             )])
             fig_js.update_layout(title="Job Status", height=300)
             apply_plotly_theme(fig_js)
-            st.plotly_chart(fig_js, use_container_width=True)
+            st.plotly_chart(fig_js, width='stretch')
 
     # ---------- MATERIALS ----------
     with tab_mat:
@@ -346,7 +346,7 @@ def render() -> None:
             barmode="group",
         )
         apply_plotly_theme(fig_stock)
-        st.plotly_chart(fig_stock, use_container_width=True)
+        st.plotly_chart(fig_stock, width='stretch')
 
         # Receipt timeline
         receipt_rows = []
@@ -363,4 +363,5 @@ def render() -> None:
                     })
         if receipt_rows:
             st.markdown("### Scheduled Receipts")
-            st.dataframe(receipt_rows, use_container_width=True, hide_index=True)
+            st.dataframe(receipt_rows, width='stretch', hide_index=True)
+

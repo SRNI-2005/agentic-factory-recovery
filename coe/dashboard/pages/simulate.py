@@ -106,9 +106,9 @@ def _render_diff(instance_name: str, before_entries: list[dict]) -> None:
         return
     st.subheader("Schedule Transition")
     st.caption("Initial (baseline)")
-    st.plotly_chart(frames[0], use_container_width=True)
+    st.plotly_chart(frames[0], width='stretch')
     st.caption("Final (after the last recovery)")
-    st.plotly_chart(frames[-1], use_container_width=True)
+    st.plotly_chart(frames[-1], width='stretch')
 
 
 def _jobs_palette(active: str) -> dict[str, str]:
@@ -141,7 +141,7 @@ def _paint_board(active: str, t: int, slot=None) -> None:
     entries = _fetch_active_entries(active)
     fig = build_board_figure(entries, int(t), _jobs_palette(active))
     if fig is not None:
-        (slot or st).plotly_chart(fig, use_container_width=True,
+        (slot or st).plotly_chart(fig, width='stretch',
                                   key="sim_gantt")
     else:
         (slot or st).empty()          # keep the gantt slot in the tree
@@ -159,13 +159,27 @@ def _board_state_line(instance: str, t: int, detail: str) -> str:
 
     from coe.dashboard.gantt import classify
 
+    entries = _fetch_active_entries(instance)
     memo = st.session_state.setdefault("sim_state_memo", {})
     key = (instance, int(t))
     if key not in memo:
-        memo[key] = classify(_fetch_active_entries(instance), int(t))
+        memo[key] = classify(entries, int(t))
     cls = memo[key]
+
+    # Build richer detail: which jobs are running on which machines
+    active_ids = set(cls["in_progress"])
+    running_info = []
+    for e in entries:
+        if e["id"] in active_ids:
+            job = e.get("job_name", "?")
+            machine = e.get("machine_name", "?")
+            worker = e.get("worker_name") or "—"
+            running_info.append(f"{job}@{machine}[{worker}]")
+
     prefix = (f"[t={int(t):>4}] done={len(cls['completed'])} "
               f"running={len(cls['in_progress'])}")
+    if running_info:
+        prefix += f" ⟨{'  '.join(running_info)}⟩"
     detail = (detail or "").strip()
     return f"{prefix} · {detail}" if detail else prefix
 
@@ -727,3 +741,4 @@ def render() -> None:
             _render_diff(active_lane,
                          st.session_state["sim_scripted_before_entries"])
     return
+

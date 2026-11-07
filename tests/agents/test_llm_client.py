@@ -29,6 +29,13 @@ def test_factory_gemini_adapter(monkeypatch):
     assert hasattr(c, "complete")
 
 
+def test_factory_groq_adapter(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    from coe.agents.llm_client import make_llm_client
+    c = make_llm_client(_settings("groq", "qwen/qwen3.8-27b"))
+    assert hasattr(c, "complete")
+
+
 def test_fake_client_pops_in_order():
     from tests.fixtures.llm.fake_client import FakeLLMClient
     f = FakeLLMClient(["first", "second"])

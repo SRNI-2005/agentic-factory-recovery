@@ -132,7 +132,7 @@ MQTT_PORT=1883
 
 # LLM (choose one provider)
 LLM_PROVIDER=gemini          # or: openai
-LLM_MODEL=gemini-3.5-flash   # or: gpt-4o-mini, gemini-2.5-flash
+LLM_MODEL=gemini-3.8-flash   # free-tier stable (GA 2026-09-02); or: gpt-4o-mini
 LLM_TEMPERATURE=0            # reproducibility default
 
 # API Key (for Gemini — get one at https://aistudio.google.com/apikey)
@@ -602,4 +602,5 @@ uv run pytest -m llm
 - Ports are loopback-bound (127.0.0.1) — dev-only anonymous Mosquitto + coe/coe/coe DB creds.
 - MFJW-05/06/07 are author-corrupted (rejected loudly at import).
 - GASS process codes include lettered variants (`P2b`) — handled by `_fam_num()`.
-- Gemini 3.5 returns content as list of dicts — normalized to string in `LLMClient.complete()`.
+- Gemini content may arrive as a list of dicts — normalized to string in `LLMClient.complete()`.
+- `LLM_MODEL` defaults to the free-tier stable endpoint (`gemini-3.8-flash`, GA 2026-09-02). Retired IDs (`gemini-3-flash`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-flash`) resolve automatically in `make_llm_client` so an old `.env` keeps working.

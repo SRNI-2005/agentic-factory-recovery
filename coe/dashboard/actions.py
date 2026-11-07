@@ -83,6 +83,54 @@ def material_shortage_action(
         return None, f"material shortage failed: {exc}"
 
 
+def replan_without_worker_action(
+    instance_name: str, worker_name: str, at: int | None = None
+) -> tuple[str | None, str | None]:
+    """Deterministic re-plan excluding an absent worker (no LLM key needed).
+
+    Guarantees DB state first via direct ingest (works even when
+    `mqtt listen` is not running — the MQTT publish path alone leaves the
+    worker AVAILABLE and the schedule stale), then runs the real recovery
+    graph with the degraded client so the committed schedule contains no
+    future ops on the absent worker. Returns (ok_message, error_message).
+    """
+    from coe.agents.degraded_client import DegradedLLMClient
+    from coe.agents.graph import execute_recovery
+    from coe.mqtt.ingest import PayloadError, ingest_telemetry_event
+
+    narrative = f"Worker {worker_name} absent — out sick"
+    try:
+        ingest_telemetry_event({
+            "message_id": f"dashboard-absent-{worker_name}-{at or 0}",
+            "instance_id": instance_name,
+            "resource_kind": "WORKER",
+            "worker_id": worker_name,
+            "event_type": "WORKER_ABSENT",
+            "occurred_at": at if at is not None else 0,
+        })
+    except PayloadError as exc:
+        # Duplicate delivery (already absent) is fine — proceed to re-plan.
+        if "unknown worker" in str(exc).lower():
+            return None, f"worker absent failed: {exc}"
+    except Exception as exc:
+        return None, f"worker absent failed: {exc}"
+
+    try:
+        outcome = execute_recovery(
+            instance_name, trigger="CLI", narrative=narrative,
+            reference_clock=at if at is not None else 0,
+            client=DegradedLLMClient())
+    except Exception as exc:
+        return None, f"re-plan failed: {exc}"
+    status = outcome.get("status")
+    if status != "COMMITTED":
+        return None, (
+            f"re-plan ended {status} — see Recovery/History pages "
+            f"(run_id={outcome.get('run_id')})")
+    return (f"Re-planned without {worker_name} "
+            f"(run_id={outcome.get('run_id')})", None)
+
+
 def suspend_job_action(
     instance_name: str, job_name: str, *, session=None
 ) -> tuple[str | None, str | None]:
@@ -125,3 +173,4 @@ def resume_job_action(
         return None, str(exc)
     except Exception as exc:
         return None, f"resume job failed: {exc}"
+
