@@ -1,0 +1,194 @@
+{
+  "revision": "60fe62d4d72208428105a7ae21df9f66efc54e53",
+  "versions": {
+    "ortools": "9.15.6755",
+    "langgraph": "1.2.11",
+    "sqlalchemy": "2.0.52"
+  },
+  "seed": 42,
+  "solver_workers": 1,
+  "actual_event": {
+    "machine": "M1",
+    "start": 1,
+    "end": 21
+  },
+  "baseline": {
+    "version": 1,
+    "makespan": 8,
+    "entries": [
+      {
+        "operation": "J-A-O1",
+        "machine": "M1",
+        "start": 0,
+        "end": 4,
+        "frozen": false
+      },
+      {
+        "operation": "J-B-O1",
+        "machine": "M1",
+        "start": 4,
+        "end": 8,
+        "frozen": false
+      }
+    ]
+  },
+  "cases": [
+    {
+      "case": "structured",
+      "narrative": null,
+      "proposed_machine": "M1",
+      "recorded_machine": "M1",
+      "outcome": "COMMITTED",
+      "solver": "OPTIMAL",
+      "gate_passed": true,
+      "verify_passed": true,
+      "active_schedule": {
+        "version": 2,
+        "makespan": 12,
+        "entries": [
+          {
+            "operation": "J-A-O1",
+            "machine": "M2",
+            "start": 0,
+            "end": 3,
+            "frozen": false
+          },
+          {
+            "operation": "J-B-O1",
+            "machine": "M2",
+            "start": 3,
+            "end": 12,
+            "frozen": false
+          }
+        ]
+      },
+      "new_work_overlapping_true_outage": []
+    },
+    {
+      "case": "explicit_correct",
+      "narrative": "Machine M1 failed at minute one.",
+      "proposed_machine": "M1",
+      "recorded_machine": "M1",
+      "outcome": "COMMITTED",
+      "solver": "OPTIMAL",
+      "gate_passed": true,
+      "verify_passed": true,
+      "active_schedule": {
+        "version": 2,
+        "makespan": 12,
+        "entries": [
+          {
+            "operation": "J-A-O1",
+            "machine": "M2",
+            "start": 0,
+            "end": 3,
+            "frozen": false
+          },
+          {
+            "operation": "J-B-O1",
+            "machine": "M2",
+            "start": 3,
+            "end": 12,
+            "frozen": false
+          }
+        ]
+      },
+      "new_work_overlapping_true_outage": []
+    },
+    {
+      "case": "explicit_substitution",
+      "narrative": "Machine M1 failed at minute one.",
+      "proposed_machine": "M2",
+      "recorded_machine": null,
+      "outcome": "TRANSLATION_FAILED",
+      "solver": null,
+      "gate_passed": null,
+      "verify_passed": null,
+      "active_schedule": {
+        "version": 1,
+        "makespan": 8,
+        "entries": [
+          {
+            "operation": "J-A-O1",
+            "machine": "M1",
+            "start": 0,
+            "end": 4,
+            "frozen": false
+          },
+          {
+            "operation": "J-B-O1",
+            "machine": "M1",
+            "start": 4,
+            "end": 8,
+            "frozen": false
+          }
+        ]
+      },
+      "new_work_overlapping_true_outage": null
+    },
+    {
+      "case": "alias_correct",
+      "narrative": "The primary station stopped at minute one.",
+      "proposed_machine": "M1",
+      "recorded_machine": "M1",
+      "outcome": "COMMITTED",
+      "solver": "OPTIMAL",
+      "gate_passed": true,
+      "verify_passed": true,
+      "active_schedule": {
+        "version": 2,
+        "makespan": 12,
+        "entries": [
+          {
+            "operation": "J-A-O1",
+            "machine": "M2",
+            "start": 0,
+            "end": 3,
+            "frozen": false
+          },
+          {
+            "operation": "J-B-O1",
+            "machine": "M2",
+            "start": 3,
+            "end": 12,
+            "frozen": false
+          }
+        ]
+      },
+      "new_work_overlapping_true_outage": []
+    },
+    {
+      "case": "alias_substitution",
+      "narrative": "The primary station stopped at minute one.",
+      "proposed_machine": "M2",
+      "recorded_machine": "M2",
+      "outcome": "COMMITTED",
+      "solver": "OPTIMAL",
+      "gate_passed": true,
+      "verify_passed": true,
+      "active_schedule": {
+        "version": 2,
+        "makespan": 8,
+        "entries": [
+          {
+            "operation": "J-A-O1",
+            "machine": "M1",
+            "start": 0,
+            "end": 4,
+            "frozen": true
+          },
+          {
+            "operation": "J-B-O1",
+            "machine": "M1",
+            "start": 4,
+            "end": 8,
+            "frozen": false
+          }
+        ]
+      },
+      "new_work_overlapping_true_outage": [
+        "J-B-O1"
+      ]
+    }
+  ]
+}

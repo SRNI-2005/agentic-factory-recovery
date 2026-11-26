@@ -1,0 +1,2307 @@
+{
+  "attempts_per_arm": 96,
+  "total_trials": 576,
+  "shops": [
+    {
+      "name": "s19",
+      "jobs": 4,
+      "machines": 3,
+      "operations": 8,
+      "baseline": 18,
+      "baseline_status": "OPTIMAL"
+    },
+    {
+      "name": "s41",
+      "jobs": 4,
+      "machines": 3,
+      "operations": 8,
+      "baseline": 16,
+      "baseline_status": "OPTIMAL"
+    },
+    {
+      "name": "s67",
+      "jobs": 6,
+      "machines": 4,
+      "operations": 12,
+      "baseline": 17,
+      "baseline_status": "OPTIMAL"
+    },
+    {
+      "name": "s113",
+      "jobs": 6,
+      "machines": 4,
+      "operations": 12,
+      "baseline": 17,
+      "baseline_status": "OPTIMAL"
+    },
+    {
+      "name": "mk01",
+      "jobs": 10,
+      "machines": 6,
+      "operations": 55,
+      "baseline": 40,
+      "baseline_status": "OPTIMAL"
+    },
+    {
+      "name": "mk02",
+      "jobs": 10,
+      "machines": 6,
+      "operations": 58,
+      "baseline": 27,
+      "baseline_status": "FEASIBLE"
+    },
+    {
+      "name": "mk04",
+      "jobs": 15,
+      "machines": 8,
+      "operations": 90,
+      "baseline": 60,
+      "baseline_status": "FEASIBLE"
+    },
+    {
+      "name": "mk05",
+      "jobs": 15,
+      "machines": 4,
+      "operations": 106,
+      "baseline": 178,
+      "baseline_status": "FEASIBLE"
+    }
+  ],
+  "budgets_ms": [
+    25,
+    50,
+    100,
+    200,
+    500,
+    1000,
+    2000,
+    5000,
+    10000
+  ],
+  "arms": {
+    "current": {
+      "attempts": 96,
+      "reference_consistent": 21,
+      "inconsistent": 59,
+      "committed": 80,
+      "unresolved": 16,
+      "misbound": 56,
+      "outage_overlap": 56,
+      "preclock": 7,
+      "inherited_outage_overlap": 60,
+      "retained_baseline_overlap": 16,
+      "statuses": {
+        "COMMITTED": 80,
+        "TRANSLATION_FAILED": 16
+      },
+      "solver_statuses": {
+        "FEASIBLE": 8,
+        "OPTIMAL": 72
+      },
+      "deferrals": {},
+      "elapsed_p50_p95_ms": [
+        370.5,
+        7324.0
+      ],
+      "committed_p50_p95_ms": [
+        388.0,
+        7327.9
+      ],
+      "consistent_by_budget": [
+        0,
+        0,
+        0,
+        0,
+        14,
+        16,
+        16,
+        19,
+        21
+      ]
+    },
+    "clock": {
+      "attempts": 96,
+      "reference_consistent": 24,
+      "inconsistent": 56,
+      "committed": 80,
+      "unresolved": 16,
+      "misbound": 56,
+      "outage_overlap": 56,
+      "preclock": 0,
+      "inherited_outage_overlap": 60,
+      "retained_baseline_overlap": 16,
+      "statuses": {
+        "COMMITTED": 80,
+        "TRANSLATION_FAILED": 16
+      },
+      "solver_statuses": {
+        "FEASIBLE": 8,
+        "OPTIMAL": 72
+      },
+      "deferrals": {},
+      "elapsed_p50_p95_ms": [
+        378.4,
+        7316.5
+      ],
+      "committed_p50_p95_ms": [
+        407.8,
+        7319.9
+      ],
+      "consistent_by_budget": [
+        0,
+        0,
+        0,
+        0,
+        19,
+        19,
+        19,
+        22,
+        24
+      ]
+    },
+    "evidence": {
+      "attempts": 96,
+      "reference_consistent": 56,
+      "inconsistent": 8,
+      "committed": 64,
+      "unresolved": 32,
+      "misbound": 0,
+      "outage_overlap": 0,
+      "preclock": 8,
+      "inherited_outage_overlap": 16,
+      "retained_baseline_overlap": 32,
+      "statuses": {
+        "COMMITTED": 64,
+        "DEFERRED": 32
+      },
+      "solver_statuses": {
+        "FEASIBLE": 4,
+        "OPTIMAL": 60
+      },
+      "deferrals": {
+        "conflicting": 16,
+        "unsupported": 16
+      },
+      "elapsed_p50_p95_ms": [
+        337.8,
+        4591.0
+      ],
+      "committed_p50_p95_ms": [
+        381.6,
+        6890.2
+      ],
+      "consistent_by_budget": [
+        0,
+        0,
+        0,
+        0,
+        42,
+        44,
+        44,
+        52,
+        56
+      ]
+    },
+    "both": {
+      "attempts": 96,
+      "reference_consistent": 64,
+      "inconsistent": 0,
+      "committed": 64,
+      "unresolved": 32,
+      "misbound": 0,
+      "outage_overlap": 0,
+      "preclock": 0,
+      "inherited_outage_overlap": 16,
+      "retained_baseline_overlap": 32,
+      "statuses": {
+        "COMMITTED": 64,
+        "DEFERRED": 32
+      },
+      "solver_statuses": {
+        "FEASIBLE": 4,
+        "OPTIMAL": 60
+      },
+      "deferrals": {
+        "conflicting": 16,
+        "unsupported": 16
+      },
+      "elapsed_p50_p95_ms": [
+        339.3,
+        4580.1
+      ],
+      "committed_p50_p95_ms": [
+        373.7,
+        6889.1
+      ],
+      "consistent_by_budget": [
+        0,
+        0,
+        0,
+        0,
+        52,
+        52,
+        52,
+        60,
+        64
+      ]
+    },
+    "rules": {
+      "attempts": 96,
+      "reference_consistent": 64,
+      "inconsistent": 0,
+      "committed": 64,
+      "unresolved": 32,
+      "misbound": 0,
+      "outage_overlap": 0,
+      "preclock": 0,
+      "inherited_outage_overlap": 16,
+      "retained_baseline_overlap": 32,
+      "statuses": {
+        "COMMITTED": 64,
+        "DEFERRED": 32
+      },
+      "solver_statuses": {
+        "FEASIBLE": 4,
+        "OPTIMAL": 60
+      },
+      "deferrals": {
+        "conflicting": 16,
+        "unsupported": 16
+      },
+      "elapsed_p50_p95_ms": [
+        338.1,
+        4544.6
+      ],
+      "committed_p50_p95_ms": [
+        369.2,
+        6865.4
+      ],
+      "consistent_by_budget": [
+        0,
+        0,
+        0,
+        0,
+        51,
+        52,
+        52,
+        60,
+        64
+      ]
+    },
+    "reference": {
+      "attempts": 96,
+      "reference_consistent": 96,
+      "inconsistent": 0,
+      "committed": 96,
+      "unresolved": 0,
+      "misbound": 0,
+      "outage_overlap": 0,
+      "preclock": 0,
+      "inherited_outage_overlap": 24,
+      "retained_baseline_overlap": 0,
+      "statuses": {
+        "COMMITTED": 96
+      },
+      "solver_statuses": {
+        "FEASIBLE": 6,
+        "OPTIMAL": 90
+      },
+      "deferrals": {},
+      "elapsed_p50_p95_ms": [
+        368.3,
+        7280.0
+      ],
+      "committed_p50_p95_ms": [
+        368.3,
+        7280.0
+      ],
+      "consistent_by_budget": [
+        0,
+        0,
+        0,
+        0,
+        74,
+        78,
+        78,
+        90,
+        96
+      ]
+    }
+  },
+  "conditions": {
+    "alias_substitution": {
+      "current": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 16,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 16,
+        "outage_overlap": 16,
+        "preclock": 1,
+        "inherited_outage_overlap": 16,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 2,
+          "OPTIMAL": 14
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          418.2,
+          7335.3
+        ],
+        "committed_p50_p95_ms": [
+          418.2,
+          7335.3
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "clock": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 16,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 16,
+        "outage_overlap": 16,
+        "preclock": 0,
+        "inherited_outage_overlap": 16,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 2,
+          "OPTIMAL": 14
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          420.9,
+          7324.7
+        ],
+        "committed_p50_p95_ms": [
+          420.9,
+          7324.7
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "evidence": {
+        "attempts": 16,
+        "reference_consistent": 14,
+        "inconsistent": 2,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 2,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          410.6,
+          5264.9
+        ],
+        "committed_p50_p95_ms": [
+          410.6,
+          5264.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          9,
+          11,
+          11,
+          13,
+          14
+        ]
+      },
+      "both": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          347.6,
+          5297.9
+        ],
+        "committed_p50_p95_ms": [
+          347.6,
+          5297.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "rules": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          367.8,
+          5233.7
+        ],
+        "committed_p50_p95_ms": [
+          367.8,
+          5233.7
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "reference": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          384.5,
+          5258.1
+        ],
+        "committed_p50_p95_ms": [
+          384.5,
+          5258.1
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          12,
+          13,
+          13,
+          15,
+          16
+        ]
+      }
+    },
+    "conflicting_evidence": {
+      "current": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 16,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 16,
+        "outage_overlap": 16,
+        "preclock": 1,
+        "inherited_outage_overlap": 16,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 2,
+          "OPTIMAL": 14
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          391.5,
+          7328.9
+        ],
+        "committed_p50_p95_ms": [
+          391.5,
+          7328.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "clock": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 16,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 16,
+        "outage_overlap": 16,
+        "preclock": 0,
+        "inherited_outage_overlap": 16,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 2,
+          "OPTIMAL": 14
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          416.2,
+          7320.2
+        ],
+        "committed_p50_p95_ms": [
+          416.2,
+          7320.2
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "evidence": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "DEFERRED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {
+          "conflicting": 16
+        },
+        "elapsed_p50_p95_ms": [
+          0.0,
+          0.1
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "both": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "DEFERRED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {
+          "conflicting": 16
+        },
+        "elapsed_p50_p95_ms": [
+          0.0,
+          0.0
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "rules": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "DEFERRED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {
+          "conflicting": 16
+        },
+        "elapsed_p50_p95_ms": [
+          0.0,
+          0.1
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "reference": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          397.8,
+          5176.3
+        ],
+        "committed_p50_p95_ms": [
+          397.8,
+          5176.3
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          11,
+          13,
+          13,
+          15,
+          16
+        ]
+      }
+    },
+    "explicit_correct": {
+      "current": {
+        "attempts": 16,
+        "reference_consistent": 14,
+        "inconsistent": 2,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 2,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          373.2,
+          5221.1
+        ],
+        "committed_p50_p95_ms": [
+          373.2,
+          5221.1
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          9,
+          11,
+          11,
+          13,
+          14
+        ]
+      },
+      "clock": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          371.9,
+          5225.4
+        ],
+        "committed_p50_p95_ms": [
+          371.9,
+          5225.4
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "evidence": {
+        "attempts": 16,
+        "reference_consistent": 14,
+        "inconsistent": 2,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 2,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          354.9,
+          5275.9
+        ],
+        "committed_p50_p95_ms": [
+          354.9,
+          5275.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          11,
+          11,
+          11,
+          13,
+          14
+        ]
+      },
+      "both": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          360.0,
+          5225.0
+        ],
+        "committed_p50_p95_ms": [
+          360.0,
+          5225.0
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "rules": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          358.9,
+          5226.9
+        ],
+        "committed_p50_p95_ms": [
+          358.9,
+          5226.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          12,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "reference": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          353.3,
+          5277.7
+        ],
+        "committed_p50_p95_ms": [
+          353.3,
+          5277.7
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      }
+    },
+    "explicit_substitution": {
+      "current": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "TRANSLATION_FAILED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          53.2,
+          106.8
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "clock": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "TRANSLATION_FAILED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          54.1,
+          69.9
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "evidence": {
+        "attempts": 16,
+        "reference_consistent": 14,
+        "inconsistent": 2,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 2,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          374.2,
+          5272.9
+        ],
+        "committed_p50_p95_ms": [
+          374.2,
+          5272.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          11,
+          11,
+          11,
+          13,
+          14
+        ]
+      },
+      "both": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          373.5,
+          5196.5
+        ],
+        "committed_p50_p95_ms": [
+          373.5,
+          5196.5
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "rules": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          364.9,
+          5232.5
+        ],
+        "committed_p50_p95_ms": [
+          364.9,
+          5232.5
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "reference": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          360.0,
+          5231.3
+        ],
+        "committed_p50_p95_ms": [
+          360.0,
+          5231.3
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      }
+    },
+    "telemetry_substitution": {
+      "current": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 16,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 16,
+        "outage_overlap": 16,
+        "preclock": 1,
+        "inherited_outage_overlap": 16,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 2,
+          "OPTIMAL": 14
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          381.2,
+          7365.8
+        ],
+        "committed_p50_p95_ms": [
+          381.2,
+          7365.8
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "clock": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 16,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 16,
+        "outage_overlap": 16,
+        "preclock": 0,
+        "inherited_outage_overlap": 16,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 2,
+          "OPTIMAL": 14
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          407.9,
+          7330.6
+        ],
+        "committed_p50_p95_ms": [
+          407.9,
+          7330.6
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "evidence": {
+        "attempts": 16,
+        "reference_consistent": 14,
+        "inconsistent": 2,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 2,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          386.7,
+          5227.1
+        ],
+        "committed_p50_p95_ms": [
+          386.7,
+          5227.1
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          11,
+          11,
+          11,
+          13,
+          14
+        ]
+      },
+      "both": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          383.7,
+          5243.6
+        ],
+        "committed_p50_p95_ms": [
+          383.7,
+          5243.6
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "rules": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          369.2,
+          5218.5
+        ],
+        "committed_p50_p95_ms": [
+          369.2,
+          5218.5
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      },
+      "reference": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          356.3,
+          5218.9
+        ],
+        "committed_p50_p95_ms": [
+          356.3,
+          5218.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          13,
+          13,
+          13,
+          15,
+          16
+        ]
+      }
+    },
+    "unresolved_report": {
+      "current": {
+        "attempts": 16,
+        "reference_consistent": 7,
+        "inconsistent": 9,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 8,
+        "outage_overlap": 8,
+        "preclock": 2,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          378.5,
+          5220.7
+        ],
+        "committed_p50_p95_ms": [
+          378.5,
+          5220.7
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          5,
+          5,
+          5,
+          6,
+          7
+        ]
+      },
+      "clock": {
+        "attempts": 16,
+        "reference_consistent": 8,
+        "inconsistent": 8,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 8,
+        "outage_overlap": 8,
+        "preclock": 0,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          404.5,
+          5220.9
+        ],
+        "committed_p50_p95_ms": [
+          404.5,
+          5220.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          6,
+          6,
+          6,
+          7,
+          8
+        ]
+      },
+      "evidence": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "DEFERRED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {
+          "unsupported": 16
+        },
+        "elapsed_p50_p95_ms": [
+          0.0,
+          0.0
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "both": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "DEFERRED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {
+          "unsupported": 16
+        },
+        "elapsed_p50_p95_ms": [
+          0.0,
+          0.0
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "rules": {
+        "attempts": 16,
+        "reference_consistent": 0,
+        "inconsistent": 0,
+        "committed": 0,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 0,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "DEFERRED": 16
+        },
+        "solver_statuses": {},
+        "deferrals": {
+          "unsupported": 16
+        },
+        "elapsed_p50_p95_ms": [
+          0.0,
+          0.0
+        ],
+        "committed_p50_p95_ms": null,
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "reference": {
+        "attempts": 16,
+        "reference_consistent": 16,
+        "inconsistent": 0,
+        "committed": 16,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 4,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 15
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          388.5,
+          5209.6
+        ],
+        "committed_p50_p95_ms": [
+          388.5,
+          5209.6
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          12,
+          13,
+          13,
+          15,
+          16
+        ]
+      }
+    }
+  },
+  "families": {
+    "generated": {
+      "current": {
+        "attempts": 48,
+        "reference_consistent": 12,
+        "inconsistent": 28,
+        "committed": 40,
+        "unresolved": 8,
+        "misbound": 28,
+        "outage_overlap": 28,
+        "preclock": 4,
+        "inherited_outage_overlap": 30,
+        "retained_baseline_overlap": 8,
+        "statuses": {
+          "COMMITTED": 40,
+          "TRANSLATION_FAILED": 8
+        },
+        "solver_statuses": {
+          "OPTIMAL": 40
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          360.2,
+          431.5
+        ],
+        "committed_p50_p95_ms": [
+          364.1,
+          435.0
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          12,
+          12,
+          12,
+          12,
+          12
+        ]
+      },
+      "clock": {
+        "attempts": 48,
+        "reference_consistent": 12,
+        "inconsistent": 28,
+        "committed": 40,
+        "unresolved": 8,
+        "misbound": 28,
+        "outage_overlap": 28,
+        "preclock": 0,
+        "inherited_outage_overlap": 30,
+        "retained_baseline_overlap": 8,
+        "statuses": {
+          "COMMITTED": 40,
+          "TRANSLATION_FAILED": 8
+        },
+        "solver_statuses": {
+          "OPTIMAL": 40
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          359.7,
+          437.6
+        ],
+        "committed_p50_p95_ms": [
+          367.0,
+          440.2
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          12,
+          12,
+          12,
+          12,
+          12
+        ]
+      },
+      "evidence": {
+        "attempts": 48,
+        "reference_consistent": 32,
+        "inconsistent": 0,
+        "committed": 32,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "COMMITTED": 32,
+          "DEFERRED": 16
+        },
+        "solver_statuses": {
+          "OPTIMAL": 32
+        },
+        "deferrals": {
+          "conflicting": 8,
+          "unsupported": 8
+        },
+        "elapsed_p50_p95_ms": [
+          329.5,
+          435.9
+        ],
+        "committed_p50_p95_ms": [
+          366.5,
+          467.9
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          30,
+          32,
+          32,
+          32,
+          32
+        ]
+      },
+      "both": {
+        "attempts": 48,
+        "reference_consistent": 32,
+        "inconsistent": 0,
+        "committed": 32,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "COMMITTED": 32,
+          "DEFERRED": 16
+        },
+        "solver_statuses": {
+          "OPTIMAL": 32
+        },
+        "deferrals": {
+          "conflicting": 8,
+          "unsupported": 8
+        },
+        "elapsed_p50_p95_ms": [
+          292.1,
+          419.3
+        ],
+        "committed_p50_p95_ms": [
+          346.9,
+          426.5
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          32,
+          32,
+          32,
+          32,
+          32
+        ]
+      },
+      "rules": {
+        "attempts": 48,
+        "reference_consistent": 32,
+        "inconsistent": 0,
+        "committed": 32,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "COMMITTED": 32,
+          "DEFERRED": 16
+        },
+        "solver_statuses": {
+          "OPTIMAL": 32
+        },
+        "deferrals": {
+          "conflicting": 8,
+          "unsupported": 8
+        },
+        "elapsed_p50_p95_ms": [
+          318.0,
+          425.3
+        ],
+        "committed_p50_p95_ms": [
+          349.1,
+          428.1
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          32,
+          32,
+          32,
+          32,
+          32
+        ]
+      },
+      "reference": {
+        "attempts": 48,
+        "reference_consistent": 48,
+        "inconsistent": 0,
+        "committed": 48,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 12,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 48
+        },
+        "solver_statuses": {
+          "OPTIMAL": 48
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          348.4,
+          475.3
+        ],
+        "committed_p50_p95_ms": [
+          348.4,
+          475.3
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          47,
+          48,
+          48,
+          48,
+          48
+        ]
+      }
+    },
+    "brandimarte": {
+      "current": {
+        "attempts": 48,
+        "reference_consistent": 9,
+        "inconsistent": 31,
+        "committed": 40,
+        "unresolved": 8,
+        "misbound": 28,
+        "outage_overlap": 28,
+        "preclock": 3,
+        "inherited_outage_overlap": 30,
+        "retained_baseline_overlap": 8,
+        "statuses": {
+          "COMMITTED": 40,
+          "TRANSLATION_FAILED": 8
+        },
+        "solver_statuses": {
+          "FEASIBLE": 8,
+          "OPTIMAL": 32
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          516.2,
+          7333.7
+        ],
+        "committed_p50_p95_ms": [
+          539.9,
+          7334.6
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          2,
+          4,
+          4,
+          7,
+          9
+        ]
+      },
+      "clock": {
+        "attempts": 48,
+        "reference_consistent": 12,
+        "inconsistent": 28,
+        "committed": 40,
+        "unresolved": 8,
+        "misbound": 28,
+        "outage_overlap": 28,
+        "preclock": 0,
+        "inherited_outage_overlap": 30,
+        "retained_baseline_overlap": 8,
+        "statuses": {
+          "COMMITTED": 40,
+          "TRANSLATION_FAILED": 8
+        },
+        "solver_statuses": {
+          "FEASIBLE": 8,
+          "OPTIMAL": 32
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          489.8,
+          7324.6
+        ],
+        "committed_p50_p95_ms": [
+          531.9,
+          7327.4
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          7,
+          7,
+          7,
+          10,
+          12
+        ]
+      },
+      "evidence": {
+        "attempts": 48,
+        "reference_consistent": 24,
+        "inconsistent": 8,
+        "committed": 32,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 8,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "COMMITTED": 32,
+          "DEFERRED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 4,
+          "OPTIMAL": 28
+        },
+        "deferrals": {
+          "conflicting": 8,
+          "unsupported": 8
+        },
+        "elapsed_p50_p95_ms": [
+          356.8,
+          7294.9
+        ],
+        "committed_p50_p95_ms": [
+          424.6,
+          7296.1
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          12,
+          12,
+          12,
+          20,
+          24
+        ]
+      },
+      "both": {
+        "attempts": 48,
+        "reference_consistent": 32,
+        "inconsistent": 0,
+        "committed": 32,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "COMMITTED": 32,
+          "DEFERRED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 4,
+          "OPTIMAL": 28
+        },
+        "deferrals": {
+          "conflicting": 8,
+          "unsupported": 8
+        },
+        "elapsed_p50_p95_ms": [
+          355.8,
+          7288.0
+        ],
+        "committed_p50_p95_ms": [
+          424.5,
+          7290.0
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          20,
+          20,
+          20,
+          28,
+          32
+        ]
+      },
+      "rules": {
+        "attempts": 48,
+        "reference_consistent": 32,
+        "inconsistent": 0,
+        "committed": 32,
+        "unresolved": 16,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 8,
+        "retained_baseline_overlap": 16,
+        "statuses": {
+          "COMMITTED": 32,
+          "DEFERRED": 16
+        },
+        "solver_statuses": {
+          "FEASIBLE": 4,
+          "OPTIMAL": 28
+        },
+        "deferrals": {
+          "conflicting": 8,
+          "unsupported": 8
+        },
+        "elapsed_p50_p95_ms": [
+          345.5,
+          7276.0
+        ],
+        "committed_p50_p95_ms": [
+          415.5,
+          7278.7
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          19,
+          20,
+          20,
+          28,
+          32
+        ]
+      },
+      "reference": {
+        "attempts": 48,
+        "reference_consistent": 48,
+        "inconsistent": 0,
+        "committed": 48,
+        "unresolved": 0,
+        "misbound": 0,
+        "outage_overlap": 0,
+        "preclock": 0,
+        "inherited_outage_overlap": 12,
+        "retained_baseline_overlap": 0,
+        "statuses": {
+          "COMMITTED": 48
+        },
+        "solver_statuses": {
+          "FEASIBLE": 6,
+          "OPTIMAL": 42
+        },
+        "deferrals": {},
+        "elapsed_p50_p95_ms": [
+          486.5,
+          7284.4
+        ],
+        "committed_p50_p95_ms": [
+          486.5,
+          7284.4
+        ],
+        "consistent_by_budget": [
+          0,
+          0,
+          0,
+          0,
+          27,
+          30,
+          30,
+          42,
+          48
+        ]
+      }
+    }
+  },
+  "effects_vs_current": {
+    "clock": {
+      "inconsistent_pp": [
+        -3.1,
+        -7.3,
+        0.0
+      ],
+      "reference_consistent_pp": [
+        3.1,
+        0.0,
+        7.3
+      ]
+    },
+    "evidence": {
+      "inconsistent_pp": [
+        -53.1,
+        -58.3,
+        -45.8
+      ],
+      "reference_consistent_pp": [
+        36.5,
+        29.2,
+        41.7
+      ]
+    },
+    "both": {
+      "inconsistent_pp": [
+        -61.5,
+        -65.6,
+        -58.3
+      ],
+      "reference_consistent_pp": [
+        44.8,
+        41.7,
+        49.0
+      ]
+    }
+  },
+  "evidence_vs_both": {
+    "paired_commits": 64,
+    "identical_entries": 44,
+    "deltas": {
+      "makespan": {
+        "n": 64,
+        "median": 0.0,
+        "min": 0,
+        "max": 1
+      },
+      "machine_changes": {
+        "n": 64,
+        "median": 0.0,
+        "min": -3,
+        "max": 1
+      },
+      "total_start_shift_minutes": {
+        "n": 64,
+        "median": 0.0,
+        "min": -28,
+        "max": 50
+      },
+      "total_tardiness": {
+        "n": 32,
+        "median": 0.0,
+        "min": 0,
+        "max": 0
+      }
+    }
+  },
+  "both_vs_rules": {
+    "paired_commits": 64,
+    "identical_entries": 64,
+    "deltas": {
+      "makespan": {
+        "n": 64,
+        "median": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "machine_changes": {
+        "n": 64,
+        "median": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "total_start_shift_minutes": {
+        "n": 64,
+        "median": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "total_tardiness": {
+        "n": 32,
+        "median": 0.0,
+        "min": 0,
+        "max": 0
+      }
+    }
+  }
+}
