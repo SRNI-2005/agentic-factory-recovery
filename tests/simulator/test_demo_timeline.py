@@ -17,16 +17,13 @@ def test_shipped_timeline_loads_and_is_deterministic():
 
 
 def test_shipped_arc_shape():
-    """auto_recover amendment 2026-09-13: the t=230 narrative duplicated
-    the t=200 structured SHORTAGE's auto solve — deleted. Final arc:
-    [90 narrative, 200 structured, 300 structured, 330 structured,
-    380 narrative] — 5 events."""
+    """Keep the five-event recovery sequence in the shipped timeline."""
     tl = _timeline()
     events = tl.events
     assert len(events) == 5
     assert [(e.t, e.kind) for e in events] == [
-        (90, "NARRATIVE"), (200, "MATERIAL"), (300, "MATERIAL"),
-        (330, "WORKER"), (380, "NARRATIVE")]
+        (90, "NARRATIVE"), (120, "MATERIAL"), (220, "MATERIAL"),
+        (250, "WORKER"), (300, "NARRATIVE")]
     assert events[1].event_type == "MATERIAL_SHORTAGE"
     assert events[2].event_type == "MATERIAL_RESTOCK"
     assert events[3].event_type == "WORKER_ABSENT"

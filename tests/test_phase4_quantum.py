@@ -50,15 +50,10 @@ def test_brute_force_cross_validation():
     eval_energy = evaluate_qubo(qubo.Q, best_bits)
     assert abs(min_energy - eval_energy) < 1e-6
 
-    # Decode bitstring
     decoded = decode_bitstring(best_bits, qubo.variables, micro)
-    validation = validate_schedule(decoded, micro)
-
     # Optimum must pass symbolic validation
-    assert validation["one_start_violations"] == 0
-    assert validation["precedence_violations"] == 0
-    assert validation["overlap_violations"] == 0
-    assert validation["is_feasible"] is True
+    assert validate_schedule(decoded.assignments, micro) == []
+    assert decoded.feasible
 
 
 def test_qaoa_runner_execution():

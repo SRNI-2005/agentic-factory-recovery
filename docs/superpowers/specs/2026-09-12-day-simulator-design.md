@@ -138,6 +138,11 @@ the t=230 narrative shortage-plan recovery was deleted as redundant
 (duplicating the t=200 auto solve 30 minutes later). Must pass end to
 end with the current stack.
 
+**Amendment 2026-11-27.** The four events after the initial machine failure
+move 80 minutes earlier to keep the final recovery within shorter feasible
+baselines. The shipped event minutes are 90, 120, 220, 250, and 300. Event
+order, resource IDs, quantities, and absence duration follow the arc above.
+
 ## 8. Testing strategy
 
 - **Tier 1 (unit):** schema validation cases; projector classification

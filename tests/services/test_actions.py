@@ -107,7 +107,7 @@ def test_publishers_map_arguments(monkeypatch):
         "occurred_at": 60, "duration": 240}
 
     worker_return("inst-1", "W3")
-    assert calls["event"]["event_type"] == "RETURN"
+    assert calls["event"]["event_type"] == "WORKER_RETURN"
     assert calls["event"]["occurred_at"] == 480
     assert "duration" not in calls["event"]
 

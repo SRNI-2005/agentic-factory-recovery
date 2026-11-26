@@ -1,14 +1,16 @@
 """Regression: app.py must use native st.navigation, not a custom radio router."""
 import ast
-import re
 from pathlib import Path
-
-import pytest
 
 APP_PY = Path(__file__).resolve().parents[2] / "coe" / "dashboard" / "app.py"
 
 _source = APP_PY.read_text(encoding="utf-8")
 _tree = ast.parse(_source)
+_pages = [node for node in ast.walk(_tree)
+          if isinstance(node, ast.Call)
+          and isinstance(node.func, ast.Attribute)
+          and isinstance(node.func.value, ast.Name)
+          and node.func.value.id == "st" and node.func.attr == "Page"]
 
 
 def test_no_importlib_import():
@@ -35,19 +37,27 @@ def test_uses_st_navigation():
     )
 
 
-def test_four_pages_registered():
-    """The four page titles must appear as st.Page calls to st.navigation."""
-    for title in ("Cockpit", "Configure", "Runs", "Benchmarks"):
-        assert title in _source, f"Page title {title!r} missing from app.py"
+def test_dashboard_pages_registered():
+    titles = [ast.literal_eval(kw.value) for page in _pages
+              for kw in page.keywords if kw.arg == "title"]
+    assert titles == [
+        "Overview", "Production Schedule", "Disruption Simulator",
+        "AI Recovery Pipeline", "Analytics & History", "Quantum Benchmark",
+    ]
 
 
 def test_pages_receive_render_callables():
     """Each page module's render function must be passed to st.Page."""
-    for mod in ("cockpit", "configure", "runs", "benchmarks"):
-        assert (
-            f"pages.{mod}.render" in _source
-            or f"render_{mod}" in _source
-        ), f"pages.{mod}.render not found in app.py"
+    render_imports = {
+        alias.asname: node.module.removeprefix("coe.dashboard.pages.")
+        for node in ast.walk(_tree)
+        if isinstance(node, ast.ImportFrom)
+        and (node.module or "").startswith("coe.dashboard.pages.")
+        for alias in node.names if alias.name == "render"
+    }
+    assert [render_imports[page.args[0].id] for page in _pages] == [
+        "overview", "baseline", "disruption", "recovery", "analytics", "quantum",
+    ]
 
 
 def test_instance_selectbox_before_navigation():
@@ -67,15 +77,7 @@ def test_navigation_run_called():
 def test_each_page_has_unique_url_path():
     """Every st.Page(callable) must carry an explicit url_path to avoid
     pathname collisions when all callables share __name__ == 'render'.
-
-    Without this, Streamlit infers url_path from callable.__name__ and
-    all four pages get url_path='render', producing blank pages on
-    navigation.
     """
-    # Extract every st.Page(...) call via regex (handles multi-line)
-    page_calls = re.findall(r"st\.Page\(([^)]+)\)", _source, re.DOTALL)
-    assert len(page_calls) >= 4, f"Expected ≥4 st.Page calls, found {len(page_calls)}"
-    for call in page_calls:
-        assert "url_path=" in call, (
-            f"st.Page call missing explicit url_path:\n  st.Page({call.strip()})"
-        )
+    paths = [ast.literal_eval(kw.value) for page in _pages
+             for kw in page.keywords if kw.arg == "url_path"]
+    assert len(set(paths)) == len(paths) == len(_pages)

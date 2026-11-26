@@ -178,9 +178,10 @@ def _board_state_line(instance: str, t: int, detail: str) -> str:
 
     prefix = (f"[t={int(t):>4}] done={len(cls['completed'])} "
               f"running={len(cls['in_progress'])}")
-    if running_info:
-        prefix += f" ⟨{'  '.join(running_info)}⟩"
     detail = (detail or "").strip()
+    if running_info:
+        running_detail = f"⟨{'  '.join(running_info)}⟩"
+        detail = f"{detail} {running_detail}" if detail else running_detail
     return f"{prefix} · {detail}" if detail else prefix
 
 

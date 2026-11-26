@@ -1,17 +1,27 @@
 # tests/agents/test_live_e2e.py
-"""§11 Tier 5: real provider, temperature 0, opt-in via env config."""
+"""§11 Tier 5: real provider, temperature 0, explicit opt-in."""
 import os
 
 import pytest
 
-_cfg = bool(os.environ.get("LLM_PROVIDER") and os.environ.get("LLM_MODEL"))
-pytestmark = [pytest.mark.db, pytest.mark.llm,
-              pytest.mark.skipif(not _cfg,
-                                 reason="live provider not configured")]
+pytestmark = [
+    pytest.mark.db,
+    pytest.mark.llm,
+    pytest.mark.skipif(os.environ.get("COE_RUN_LIVE_LLM_TESTS") != "1",
+                       reason="requires COE_RUN_LIVE_LLM_TESTS=1"),
+]
 
 
 @pytest.fixture(scope="module")
-def demo(db_url):
+def live_client():
+    from coe.agents.llm_client import make_llm_client
+    from coe.config import Settings
+
+    return make_llm_client(Settings(llm_temperature=0.0))
+
+
+@pytest.fixture(scope="module")
+def demo(db_url, live_client):
     """factory_demo_01 + real CP-SAT baseline (acceptance fixture body)."""
     from pathlib import Path
     from types import SimpleNamespace
@@ -34,14 +44,13 @@ def demo(db_url):
         no_normalize=False))
 
 
-def test_live_recovery_commits_and_explains(demo):
+def test_live_recovery_commits_and_explains(demo, live_client):
     from coe.agents.graph import execute_recovery
-    from coe.agents.llm_client import make_llm_client
 
     out = execute_recovery(
         "factory_demo_01", trigger="CLI",
         narrative="M3 spindle seized with a bang, several hours of repair "
                   "expected", reference_clock=512,
-        client=make_llm_client())
+        client=live_client)
     assert out["status"] == "COMMITTED"
     assert out["state"].explanation            # committed AND explained

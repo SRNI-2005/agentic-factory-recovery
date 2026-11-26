@@ -12,29 +12,19 @@ def g_world(clean_db):
     build_g_world(clean_db)
 
 
-def test_preflight_fails_fast(g_world, monkeypatch):
+def test_preflight_fails_fast(monkeypatch):
     """Missing provider/model exits before any graph work (§9)."""
     import coe.cli as cli
-    from coe.config import Settings, get_settings
+    from coe.config import get_settings
 
     args = cli.build_parser().parse_args([
         "recover", "--instance", "g-world", "--narrative", "boom"])
-    # pydantic_settings reads .env directly, so monkeypatch the Settings
-    # object's lru_cache to return a config without provider/model.
+    # Empty environment values override any developer values in .env.
+    for key in ("LLM_PROVIDER", "LLM_MODEL", "GROQ_API_KEY"):
+        monkeypatch.setenv(key, "")
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        "coe.config.get_settings",
-        lambda: Settings(
-            database_url=get_settings().database_url,
-            llm_provider=None,
-            llm_model=None,
-        ),
-    )
-    try:
-        with pytest.raises(SystemExit, match="LLM_PROVIDER"):
-            cli._run_recover(args)
-    finally:
-        get_settings.cache_clear()
+    with pytest.raises(SystemExit, match="LLM_PROVIDER"):
+        cli._run_recover(args)
 
 
 def test_recover_happy_path(g_world, capsys):

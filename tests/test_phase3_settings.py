@@ -4,6 +4,12 @@ import pytest
 from coe.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def _isolate_llm_environment(monkeypatch):
+    for key in ("LLM_PROVIDER", "LLM_MODEL", "GROQ_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+
+
 def test_defaults():
     s = Settings(llm_provider="openai", llm_model="gpt-4o-mini",
                  _env_file=None)

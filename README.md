@@ -550,7 +550,7 @@ uv run pytest -m "not mqtt and not slow"
 uv run pytest -m "not mqtt"
 
 # Live LLM tests (opt-in, requires API key)
-uv run pytest -m llm
+COE_RUN_LIVE_LLM_TESTS=1 uv run pytest -m llm
 ```
 
 ### Test Markers
