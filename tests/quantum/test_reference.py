@@ -5,7 +5,7 @@ import pytest
 
 from coe.quantum.fixture import load_fixture
 from coe.quantum.reference import solve_reference
-from coe.quantum.schedule import enumerate_schedules, score_schedule
+from coe.quantum.schedule import InvalidSchedule, Placement, enumerate_schedules, score_schedule
 
 
 MICRO = Path("tests/fixtures/quantum/micro_instance.json")
@@ -25,22 +25,40 @@ def test_reference_requires_proof(monkeypatch, status):
         solve_reference(load_fixture(MICRO), seed=42)
 
 
-@pytest.mark.parametrize("change", [
-    lambda d: d["jobs"].append(d["jobs"][0]),
-    lambda d: d["jobs"][1]["operations"].append(d["jobs"][0]["operations"][0]),
-    lambda d: d["machines"].append("M1"),
-    lambda d: d["jobs"][0]["operations"][0].update(alternatives={}),
-    lambda d: d["jobs"][0]["operations"][0].update(alternatives={"M9": 1}),
-    lambda d: d["jobs"][0]["operations"][0].update(alternatives={"M1": 0}),
-    lambda d: d["jobs"][0].update(weight=0),
-    lambda d: d.update(schema_version=2),
+@pytest.mark.parametrize(("change", "message"), [
+    (lambda d: d["jobs"][1].update(job_id=d["jobs"][0]["job_id"]), "duplicate job ID"),
+    (lambda d: d["jobs"][1]["operations"].append(d["jobs"][0]["operations"][0]), "duplicate operation ID"),
+    (lambda d: d["machines"].__setitem__(1, d["machines"][0]), "duplicate machine ID"),
+    (lambda d: d["jobs"][0]["operations"][0].update(alternatives={}), "alternatives"),
+    (lambda d: d["jobs"][0]["operations"][0].update(alternatives={"M9": 1}), "unknown machine"),
+    (lambda d: d["jobs"][0]["operations"][0].update(alternatives={"M1": 0}), "greater than 0"),
+    (lambda d: d["jobs"][0].update(weight=0), "greater than 0"),
+    (lambda d: d.update(schema_version=2), "unsupported schema_version"),
 ])
-def test_fixture_rejects_invalid_input(tmp_path, change):
+def test_fixture_rejects_invalid_input(tmp_path, change, message):
     data = json.loads(MICRO.read_text())
     change(data)
     path = tmp_path / "invalid.json"
     path.write_text(json.dumps(data))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
+        load_fixture(path)
+
+
+@pytest.mark.parametrize("start", [True, 0.5, float("nan")])
+def test_schedule_rejects_noninteger_starts(start):
+    fixture = load_fixture(MICRO)
+    placements = [Placement("A-1", "M1", start), Placement("A-2", "M1", 1),
+                  Placement("B-1", "M2", 0), Placement("C-1", "M2", 1)]
+    with pytest.raises(InvalidSchedule, match="start must be an integer"):
+        score_schedule(fixture, placements, horizon=2)
+
+
+def test_fixture_rejects_submitted_hash(tmp_path):
+    data = json.loads(MICRO.read_text())
+    data["sha256"] = "not-derived"
+    path = tmp_path / "hash.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="sha256"):
         load_fixture(path)
 
 

@@ -4,7 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, StrictInt, model_validator
 
 
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
@@ -43,7 +43,11 @@ class Fixture(_Frozen):
     fixture_id: str = Field(min_length=1)
     machines: tuple[str, ...]
     jobs: tuple[Job, ...]
-    sha256: str = ""
+    _sha256: str = PrivateAttr(default="")
+
+    @property
+    def sha256(self) -> str:
+        return self._sha256
 
     @model_validator(mode="after")
     def validate_shape(self):
@@ -73,6 +77,5 @@ class Fixture(_Frozen):
 def load_fixture(path: Path) -> Fixture:
     raw = Path(path).read_bytes()
     fixture = Fixture.model_validate_json(raw)
-    if fixture.schema_version != 1:
-        raise ValueError(f"unsupported schema_version: {fixture.schema_version}")
-    return fixture.model_copy(update={"sha256": sha256(raw).hexdigest()})
+    fixture._sha256 = sha256(raw).hexdigest()
+    return fixture

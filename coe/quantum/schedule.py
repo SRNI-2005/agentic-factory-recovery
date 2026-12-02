@@ -35,6 +35,8 @@ def score_schedule(fixture: Fixture, placements: Iterable[Placement], *, horizon
     machines: dict[str, list[tuple[int, int]]] = {m: [] for m in fixture.machines}
     for oid, row in by_id.items():
         job, op = ops[oid]
+        if type(row.start) is not int:
+            raise InvalidSchedule(f"start must be an integer for {oid}")
         duration = op.alternatives.get(row.machine_id)
         if duration is None:
             raise InvalidSchedule(f"ineligible machine for {oid}")
