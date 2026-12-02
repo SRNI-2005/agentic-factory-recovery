@@ -1,0 +1,19 @@
+{
+  "cases_sha256": "97919a720c8f9b94191311b35ead5626e61f0972665556f99159601facef74ec",
+  "corpus_id": "phase5-v1",
+  "counts": {
+    "development": 7,
+    "evaluation": 3,
+    "underlying_cases": 10
+  },
+  "interval_semantics": "integer minute half-open [start,end); touching intervals do not overlap",
+  "material_semantics": "all receipts and consumption at a timestamp are netted before nonnegative reservoir balance check, matching CP-SAT reservoir event semantics",
+  "provenance": "Synthetic, hand-authored research fixtures; not measured or representative plant data.",
+  "references": [
+    "docs/superpowers/specs/2026-08-22-phase5-integration-benchmarking-design.md \u00a76.1",
+    "docs/superpowers/specs/2026-08-21-phase2-classical-optimization-engine-design.md \u00a76.11"
+  ],
+  "snapshot_hash_algorithm": "sha256 of exact snapshot bytes",
+  "split_rule": "underlying_case_id and scenario_seed are disjoint across development/evaluation; paraphrases remain grouped",
+  "version": 1
+}
