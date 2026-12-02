@@ -192,7 +192,7 @@ def test_immutable_history_consumes_physical_stock_once_even_when_frozen():
     candidate = (frozen_echo.model_copy(update={"frozen": True}), later)
     result = audit_schedule(state_at(case, 12), candidate)
     assert result.valid
-    assert result.material_balances == {"RESIN": 0}
+    assert result.material_balances == {"RESIN": 1}
     forged = _scheduled(later, 10).model_copy(update={"frozen": True})
     result = audit_schedule(state_at(case, 0), [candidate[0], forged])
     assert "MATERIAL_SHORTFALL" in {v.code for v in result.violations}
@@ -209,3 +209,80 @@ def test_weighted_tardiness_score_uses_job_end_and_counts_moved_operations():
     assert result.valid
     assert result.weighted_tardiness == 33
     assert result.operations_moved == 1
+
+
+def test_effective_outage_counts_before_its_late_announcement():
+    case = _case("smoke-m3-m2")
+    delayed = case.events[0].model_copy(update={"known_at": 12})
+    case = case.model_copy(update={"events": (delayed,)})
+    candidate = _scheduled(case.snapshot.assignments[0], 6, machine="M3")
+    assert audit_schedule(state_at(case, 4), [candidate]).valid
+    result = audit_schedule(state_at(case, 5), [candidate])
+    assert {violation.code for violation in result.violations} == {"MACHINE_UNAVAILABLE"}
+
+
+def test_material_loss_causes_shortfall_and_announced_restock_recovers():
+    case = _case("eval-material-loss", "evaluation")
+    shortage, receipt = case.events
+    assert [(event.kind, event.sku, event.quantity) for event in case.events] == [
+        ("material_shortage", "RESIN", 2), ("receipt", "RESIN", 2),
+    ]
+    assert [obs.truth_event_id for obs in case.public_case.observations] == [shortage.event_id, receipt.event_id]
+    incumbent = case.snapshot.assignments[0]
+    assert audit_schedule(state_at(case, 2), [incumbent]).valid
+    rejected = audit_schedule(state_at(case, 3), [incumbent])
+    assert [(v.code, v.resource_id) for v in rejected.violations] == [("MATERIAL_SHORTFALL", "RESIN")]
+    candidate = _scheduled(incumbent, 12)
+    recovered = audit_schedule(state_at(case, 6), [candidate])
+    assert recovered.valid
+    assert recovered.material_balances["RESIN"] == 0
+
+
+def test_material_loss_receipt_and_consumption_net_at_one_minute():
+    case = _case("eval-material-loss", "evaluation")
+    shortage, receipt = case.events
+    coincident_loss = shortage.model_copy(update={"at": 12, "known_at": 3})
+    larger_receipt = receipt.model_copy(update={"quantity": 4})
+    case = _snapshot(case, capacities={"RESIN": 3})
+    case = case.model_copy(update={"events": (coincident_loss, larger_receipt)})
+    candidate = _scheduled(case.snapshot.assignments[0], 12)
+    result = audit_schedule(state_at(case, 6), [candidate])
+    assert result.valid
+    # No sequential ordering of the three deltas stays within [0, 3].
+    assert result.material_balances["RESIN"] == 2
+
+
+def test_all_evaluation_incumbents_are_feasible_without_disruptions():
+    for case in load_cases(CORPUS, split="evaluation"):
+        initial = case.model_copy(update={"events": ()})
+        result = audit_schedule(state_at(initial, 0), initial.snapshot.assignments)
+        assert result.valid, (case.case_id, result.violations)
+
+
+def test_persisted_omissions_are_distinct_from_missing_and_authorized_deferrals():
+    case = _case("dev-ambiguous-defer")
+    a, b = case.snapshot.assignments
+    state = state_at(case, 0, committed_omissions={a.operation_id, b.operation_id})
+    result = audit_schedule(state, [])
+    assert result.committed_omissions == (a.operation_id, b.operation_id)
+    assert result.deferred_operations == (b.operation_id,)
+    assert result.missing_operations == ()
+    assert [(v.code, v.operation_id) for v in result.violations] == [
+        ("UNSUPPORTED_COMMITTED_OMISSION", a.operation_id),
+    ]
+    missing = audit_schedule(state_at(case, 0), [])
+    assert missing.missing_operations == (a.operation_id,)
+    assert missing.committed_omissions == ()
+    persisted_without_status = audit_schedule(state_at(case, 0, committed_omissions=()), [])
+    assert persisted_without_status.missing_operations == (a.operation_id, b.operation_id)
+    assert persisted_without_status.deferred_operations == ()
+
+
+def test_persisted_omission_cannot_reference_an_unknown_or_assigned_operation():
+    case = _case("dev-ambiguous-defer")
+    with pytest.raises(ValueError, match="unknown committed omission"):
+        state_at(case, 0, committed_omissions={"no-such-id"})
+    state = state_at(case, 0, committed_omissions={case.snapshot.assignments[0].operation_id})
+    result = audit_schedule(state, case.snapshot.assignments)
+    assert {v.code for v in result.violations} == {"COMMITTED_OMISSION_ASSIGNED"}
+    assert result.committed_omissions == ()

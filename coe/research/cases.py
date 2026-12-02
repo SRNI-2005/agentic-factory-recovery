@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Literal, TypeVar
@@ -146,7 +146,10 @@ class Snapshot(StrictModel):
 
 class Event(StrictModel):
     event_id: str
-    kind: Literal["machine_down", "machine_up", "worker_absent", "worker_return", "receipt", "defer"]
+    kind: Literal[
+        "machine_down", "machine_up", "worker_absent", "worker_return",
+        "material_shortage", "receipt", "defer",
+    ]
     at: StrictInt = Field(ge=0)
     known_at: StrictInt | None = Field(default=None, ge=0)
     resource_id: str | None = None
@@ -178,8 +181,13 @@ class Observation(PolicyObservation):
 
 
 class Variant(StrictModel):
+    """A selectable report and its private per-report adjudication labels."""
+
     variant_id: str
+    observation_id: str
     text: str
+    actionable: bool
+    missing_fields: tuple[str, ...]
 
 
 class PublicCase(StrictModel):
@@ -189,8 +197,6 @@ class PublicCase(StrictModel):
     split: Split
     variants: tuple[Variant, ...]
     observations: tuple[Observation, ...]
-    missing_fields: tuple[str, ...]
-    actionable: bool
     compound_report_diagnostic: str | None = None
 
 
@@ -219,8 +225,9 @@ class ResourceState(StrictModel):
     snapshot: Snapshot
     unavailable_machines: _FrozenMap[tuple[Window, ...]]
     unavailable_workers: _FrozenMap[tuple[Window, ...]]
-    receipts: tuple[Event, ...]
+    material_events: tuple[Event, ...]
     deferred_starts: frozenset[str]
+    committed_omissions: frozenset[str] | None
 
     @property
     def machines(self) -> tuple[str, ...]:
@@ -291,6 +298,7 @@ def _snapshot_path(corpus: Path, reference: str) -> Path:
 _OUTAGES = {"machine_down", "worker_absent"}
 _RESTORATIONS = {"machine_up", "worker_return"}
 _MACHINE_EVENTS = {"machine_down", "machine_up"}
+_MATERIAL_EVENTS = {"material_shortage", "receipt"}
 
 
 def _availability(events, horizon, *, require_match=False):
@@ -332,8 +340,12 @@ def _validate_case(case: ReplayCase) -> None:
         _stable_id(event.event_id, "event_id")
     for obs in public.observations:
         _stable_id(obs.observation_id, "observation_id")
+    observation_ids = {obs.observation_id for obs in public.observations}
     for variant in public.variants:
         _stable_id(variant.variant_id, "variant_id")
+        if variant.observation_id not in observation_ids:
+            raise ValueError(f"variant has unknown observation_id: {variant.variant_id}")
+        _require_unique(variant.missing_fields, "missing field")
 
     timestamps = [event.at for event in case.events]
     reveals = [obs.reveal_at for obs in public.observations]
@@ -361,8 +373,10 @@ def _validate_case(case: ReplayCase) -> None:
             or (event.end is not None and event.end <= event.start)
         ):
             raise ValueError(f"malformed outage event: {event.event_id}")
-        if event.kind == "receipt" and (event.sku not in skus or event.quantity is None):
-            raise ValueError(f"malformed receipt or unknown SKU: {event.event_id}")
+        if event.kind in _MATERIAL_EVENTS and (
+            not event.sku or event.sku not in skus or event.quantity is None
+        ):
+            raise ValueError(f"malformed material event or unknown SKU: {event.event_id}")
         if event.kind == "defer" and event.operation_id not in operation_ids:
             raise ValueError(f"defer event has unknown operation: {event.event_id}")
         allowed = {
@@ -371,6 +385,7 @@ def _validate_case(case: ReplayCase) -> None:
             "machine_up": {"resource_id"},
             "worker_return": {"resource_id"},
             "receipt": {"sku", "quantity"},
+            "material_shortage": {"sku", "quantity"},
             "defer": {"operation_id"},
         }[event.kind]
         fields = {"resource_id", "start", "end", "sku", "quantity", "operation_id"}
@@ -439,36 +454,52 @@ def _validate_minute(case: ReplayCase, minute: int) -> None:
 def policy_view(case: ReplayCase, minute: int, *, variant_id: str | None = None) -> PolicyView:
     """Return the public snapshot, selected operator text, and revealed observations."""
     _validate_minute(case, minute)
+    revealed = tuple(obs for obs in case.public_case.observations if obs.reveal_at <= minute)
     report = None
     if variant_id is not None:
         variant = next((item for item in case.public_case.variants if item.variant_id == variant_id), None)
         if variant is None:
             raise ValueError(f"unknown report variant: {variant_id}")
-        report = variant.text
+        if any(obs.observation_id == variant.observation_id for obs in revealed):
+            report = variant.text
     return PolicyView(
         minute=minute,
         snapshot=case.snapshot,
         report=report,
         observations=tuple(
             PolicyObservation.model_validate(obs.model_dump(exclude={"truth_event_id"}))
-            for obs in case.public_case.observations if obs.reveal_at <= minute
+            for obs in revealed
         ),
     )
 
 
-def state_at(case: ReplayCase, minute: int, *, truth_through: int | None = None) -> ResourceState:
-    """Build trusted truth announced by commit, including future-effective events.
+def state_at(
+    case: ReplayCase,
+    minute: int,
+    *,
+    truth_through: int | None = None,
+    committed_omissions: Collection[str] | None = None,
+) -> ResourceState:
+    """Build trusted truth effective or independently announced by commit.
 
     For execution hindsight, pass a later truth_through. The commitment clock
     and authorized deferrals still use minute. Equal-time events follow corpus
-    order, and restoration at t closes active intervals at t.
+    order, and restoration at t closes active intervals at t. Persisted
+    omission statuses document what was committed. Only truth authorizes them.
     """
     _validate_minute(case, minute)
     cutoff = minute if truth_through is None else truth_through
     _validate_minute(case, cutoff)
     if cutoff < minute:
         raise ValueError("truth_through precedes commit minute")
-    events = tuple(event for event in case.events if event.announcement <= cutoff)
+    omissions = None if committed_omissions is None else frozenset(committed_omissions)
+    if omissions:
+        unknown = omissions - {op.operation_id for op in case.snapshot.operations}
+        if unknown:
+            raise ValueError(f"unknown committed omission: {', '.join(sorted(unknown))}")
+    events = tuple(
+        event for event in case.events if min(event.at, event.announcement) <= cutoff
+    )
     down, absent = _availability(events, case.snapshot.horizon)
     return ResourceState(
         minute=minute,
@@ -476,7 +507,8 @@ def state_at(case: ReplayCase, minute: int, *, truth_through: int | None = None)
         snapshot=case.snapshot,
         unavailable_machines=down,
         unavailable_workers=absent,
-        receipts=tuple(event for event in events if event.kind == "receipt"),
+        material_events=tuple(event for event in events if event.kind in _MATERIAL_EVENTS),
+        committed_omissions=omissions,
         deferred_starts=frozenset(
             event.operation_id for event in events
             if event.kind == "defer" and event.at <= minute and event.announcement <= minute

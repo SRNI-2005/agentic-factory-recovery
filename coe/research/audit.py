@@ -25,6 +25,7 @@ class AuditResult(BaseModel):
     weighted_tardiness: int
     deferred_operations: tuple[str, ...]
     missing_operations: tuple[str, ...]
+    committed_omissions: tuple[str, ...]
     operations_moved: int
     material_balances: dict[str, int]
 
@@ -62,6 +63,11 @@ def audit_schedule(state: ResourceState, assignments: Sequence[Assignment]) -> A
         else:
             rows[row.operation_id] = row
 
+    documented = state.committed_omissions or frozenset()
+    committed_omissions = documented - rows.keys()
+    for oid in sorted(documented & rows.keys()):
+        add("COMMITTED_OMISSION_ASSIGNED", oid)
+
     fixed = {
         oid: original for oid, original in incumbent.items()
         if original.frozen or operations[oid].frozen or original.setup_start < state.minute
@@ -98,8 +104,11 @@ def audit_schedule(state: ResourceState, assignments: Sequence[Assignment]) -> A
             can_defer |= oid in state.deferred_starts
             row = physical.get(oid)
             if oid not in rows:
-                if can_defer and op.sequence > last_present and oid not in fixed:
+                authorized_suffix = can_defer and op.sequence > last_present and oid not in fixed
+                if authorized_suffix and (state.committed_omissions is None or oid in committed_omissions):
                     deferred.append(oid)
+                elif oid in committed_omissions:
+                    add("UNSUPPORTED_COMMITTED_OMISSION", oid)
                 else:
                     missing.append(oid)
                     if oid not in fixed:
@@ -186,8 +195,10 @@ def audit_schedule(state: ResourceState, assignments: Sequence[Assignment]) -> A
     deltas = defaultdict(int)
     for sku in snapshot.capacities:
         deltas[(0, sku)] = 0
-    for receipt in state.receipts:
-        deltas[(receipt.at, receipt.sku)] += receipt.quantity
+    for event in state.material_events:
+        # Adjudicated shortage quantity is actual lost stock, not unmet demand.
+        delta = event.quantity if event.kind == "receipt" else -event.quantity
+        deltas[(event.at, event.sku)] += delta
     for oid, row in physical.items():
         for req in operations[oid].requirements:
             deltas[(row.start, req.sku)] -= req.quantity
@@ -208,6 +219,7 @@ def audit_schedule(state: ResourceState, assignments: Sequence[Assignment]) -> A
         weighted_tardiness=tardiness,
         deferred_operations=tuple(sorted(deferred)),
         missing_operations=tuple(sorted(missing)),
+        committed_omissions=tuple(sorted(committed_omissions)),
         operations_moved=moved,
         material_balances=balances,
     )

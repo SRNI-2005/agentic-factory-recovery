@@ -177,3 +177,56 @@ def test_loaded_case_and_resource_state_maps_are_immutable():
         state.unavailable_machines["M3"] = ()
     view = cases.policy_view(case, 5)
     assert view.model_dump(mode="json")["snapshot"]["initial_stock"] == {}
+
+
+@pytest.mark.parametrize("case_id,kind,reveal", [
+    ("smoke-worker-return", "worker_return", 10),
+    ("smoke-receipt-boundary", "receipt", 5),
+])
+def test_selected_later_report_cannot_be_revealed_early(case_id, kind, reveal):
+    case = next(c for c in load_cases(CORPUS, split="development") if c.case_id == case_id)
+    variant = case.public_case.variants[0]
+    early = cases.policy_view(case, 0, variant_id=variant.variant_id)
+    assert early.report is None
+    assert variant.text not in early.model_dump_json()
+    observation = case.public_case.observations[0]
+    assert (observation.kind, observation.reveal_at) == (kind, reveal)
+    assert variant.observation_id == observation.observation_id
+    assert cases.policy_view(case, reveal, variant_id=variant.variant_id).report == variant.text
+
+
+def test_labels_attach_to_reports_and_remain_private_on_overlapping_timeline():
+    case = next(c for c in load_cases(CORPUS, split="development") if c.case_id == "dev-overlapping-reports")
+    first, partial, receipt = case.public_case.variants
+    assert first.actionable and first.missing_fields == ()
+    assert not partial.actionable and partial.missing_fields == ("worker_return_confirmation",)
+    assert receipt.actionable
+    view = cases.policy_view(case, 1, variant_id=partial.variant_id)
+    assert view.report == partial.text
+    assert "worker_return_confirmation" not in view.model_dump_json()
+    assert "missing_fields" not in view.model_dump_json()
+    assert "actionable" not in view.model_dump_json()
+
+
+def test_variant_requires_a_local_observation(corpus_copy):
+    _rewrite_cases(corpus_copy, lambda rows: rows[0]["public_case"]["variants"][0].update(
+        observation_id=rows[1]["public_case"]["observations"][0]["observation_id"]
+    ))
+    with pytest.raises(ValueError, match="variant has unknown observation_id"):
+        load_cases(corpus_copy, split="development")
+
+
+@pytest.mark.parametrize(("field", "bad_value", "error"), [
+    ("sku", "UNKNOWN", "unknown SKU"),
+    ("quantity", 0, "quantity"),
+    ("at", -1, "greater than or equal to 0"),
+    ("known_at", 101, "outside snapshot horizon"),
+])
+def test_material_shortage_fields_are_validated(corpus_copy, field, bad_value, error):
+    def change(rows):
+        case = next(row for row in rows if row["case_id"] == "eval-material-loss")
+        case["events"][0][field] = bad_value
+
+    _rewrite_cases(corpus_copy, change)
+    with pytest.raises(ValueError, match=error):
+        load_cases(corpus_copy, split="evaluation")

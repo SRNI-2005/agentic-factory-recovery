@@ -1,13 +1,13 @@
 {
-  "cases_sha256": "7142d2a31cd173b679b31ca39e9229c5eac3fbd47c59aaf28a007d73d2a044c9",
+  "cases_sha256": "3a8b2e4d71b6a488762fae2f5cc7f008a8784bf61fc994ffc3e8d3ba20b8e714",
   "corpus_id": "phase5-v1",
   "counts": {
     "development": 7,
-    "evaluation": 3,
-    "underlying_cases": 10
+    "evaluation": 4,
+    "underlying_cases": 11
   },
-  "interval_semantics": "Integer half-open intervals [start,end). Audit uses adjudicated events announced by commit (known_at defaults to at), and restoration closes every active matching interval. Replay order breaks ties at equal effective times.",
-  "material_semantics": "Start from physical time-zero stock. Net announced receipts and all operation consumption at each effective timestamp before checking balances, including consumption by started work.",
+  "interval_semantics": "Integer half-open intervals [start,end). The independent audit includes adjudicated events effective or independently announced by commit (known_at defaults to at). Restoration closes every active matching interval. Replay order breaks ties at equal effective times.",
+  "material_semantics": "Start from physical time-zero stock. The adjudicated material_shortage quantity is physical stock lost. Net losses, receipts and BOM consumption at each effective timestamp before checking balances, including consumption by started work.",
   "provenance": "Synthetic, hand-authored research fixtures; not measured or representative plant data.",
   "references": [
     "docs/superpowers/specs/2026-08-22-phase5-integration-benchmarking-design.md \u00a76.1",
