@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from typing import TypeAlias
 
-from .qubo import Polynomial, Qubo
+from .qubo import Qubo
+
+PENALTY_MULTIPLIERS = (1, 2, 4, 8)
 
 
 @dataclass(frozen=True)
@@ -100,7 +102,8 @@ def _enumerate(qubo: Qubo, p_sum: int, p_pair: int) -> _Minima:
 
 
 def _enumerate_grid(qubo: Qubo, base: int) -> list[tuple[int, int, int, int, _Minima]]:
-    cells = [(s, p, base * s, base * p) for s in range(1, 5) for p in range(1, 5)]
+    cells = [(s, p, base * s, base * p)
+             for s in PENALTY_MULTIPLIERS for p in PENALTY_MULTIPLIERS]
     results = _enumerate_many(qubo, tuple((row[2], row[3]) for row in cells))
     return [(*cell, result) for cell, result in zip(cells, results)]
 
@@ -121,8 +124,6 @@ def _branch_and_bound(qubo: Qubo, p_sum: int, p_pair: int) -> _Minima:
                 continue
             if left == 1 and right == 1:
                 bound += coefficient
-            elif left == -1 and right == -1 and i == j:
-                bound += min(0, coefficient)
             else:
                 bound += min(0, coefficient)
         return bound
@@ -171,7 +172,7 @@ def calibrate(qubo: Qubo) -> Calibration:
     else:
         raw = [(s, p, base * s, base * p,
                 _branch_and_bound(qubo, base * s, base * p))
-               for s in range(1, 5) for p in range(1, 5)]
+               for s in PENALTY_MULTIPLIERS for p in PENALTY_MULTIPLIERS]
     cells = tuple(GridCell(s, p, p_sum, p_pair, result[0], result[1], result[2],
                            result[3], _ground_share(result))
                   for s, p, p_sum, p_pair, result in raw)
