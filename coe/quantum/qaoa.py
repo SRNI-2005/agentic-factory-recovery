@@ -1,10 +1,9 @@
 """Seeded, locally simulated QAOA runner for sparse scheduling QUBOs."""
 
 from dataclasses import dataclass
+from math import isfinite
 from time import monotonic
 from typing import Callable
-
-import numpy as np
 
 from .calibration import Calibration
 from .qubo import Qubo
@@ -69,6 +68,7 @@ def _counts_in_index_order(counts: dict[str, int], width: int) -> dict[str, int]
 
 def _run_optimizer(fun, x0, *, max_iter: int, seconds: float,
                    clock: Callable[[], float] = monotonic):
+    import numpy as np
     from scipy.optimize import minimize
     from qiskit_algorithms.optimizers import OptimizerResult
 
@@ -76,7 +76,6 @@ def _run_optimizer(fun, x0, *, max_iter: int, seconds: float,
     incumbent_x = None
     incumbent_fun = float("inf")
     evaluations = 0
-    stop_status = None
 
     def guarded(x):
         nonlocal incumbent_x, incumbent_fun, evaluations
@@ -98,8 +97,7 @@ def _run_optimizer(fun, x0, *, max_iter: int, seconds: float,
             raise RuntimeError(f"COBYLA failed: {result.message}")
         status = "TIME_LIMIT" if clock() - start >= seconds else "CONVERGED"
     except _BudgetStop as stop:
-        stop_status = stop.status
-        status = stop_status
+        status = stop.status
     if incumbent_x is None:
         raise RuntimeError("optimizer stopped before its first evaluation")
     result = OptimizerResult()
@@ -111,9 +109,11 @@ def _run_optimizer(fun, x0, *, max_iter: int, seconds: float,
 
 def run_depth(qubo: Qubo, calibration: Calibration, *, depth: int, shots: int,
               seed: int, max_iter: int, seconds: float) -> DepthSamples:
+    import numpy as np
+
     if any(type(value) is not int or value < 1 for value in (depth, shots, max_iter)):
         raise ValueError("depth, shots, and max_iter must be positive integers")
-    if type(seed) is not int or seed < 0 or seconds <= 0:
+    if type(seed) is not int or seed < 0 or not isfinite(seconds) or seconds <= 0:
         raise ValueError("seed must be nonnegative and seconds must be positive")
 
     from qiskit_aer import Aer
@@ -126,7 +126,6 @@ def run_depth(qubo: Qubo, calibration: Calibration, *, depth: int, shots: int,
     backend = Aer.get_backend("aer_simulator")
     pass_manager = generate_preset_pass_manager(optimization_level=0, backend=backend,
                                                 seed_transpiler=seed)
-    build_seconds = monotonic() - build_start
     sampler = SamplerV2(default_shots=shots, seed=seed,
                         options={"backend_options": {"method": "statevector",
                                                        "max_parallel_threads": 1}})
@@ -143,12 +142,13 @@ def run_depth(qubo: Qubo, calibration: Calibration, *, depth: int, shots: int,
 
     qaoa = QAOA(sampler, optimizer, reps=depth, initial_point=initial,
                 transpiler=pass_manager)
+    build_seconds = monotonic() - build_start
     result = qaoa.compute_minimum_eigenvalue(operator)
-    sample_seconds = max(0.0, monotonic() - state["returned_at"])
     counts = {bits: int(round(probability * shots))
               for bits, probability in result.eigenstate.items()}
     counts = _counts_in_index_order(counts, len(qubo.placements))
     if sum(counts.values()) != shots:
         raise ValueError("rounded QAOA eigenstate counts do not sum to requested shots")
+    sample_seconds = max(0.0, monotonic() - state["returned_at"])
     return DepthSamples(counts, state["status"], build_seconds,
                         state["optimize_seconds"], sample_seconds)
