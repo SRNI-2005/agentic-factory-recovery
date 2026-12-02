@@ -130,10 +130,12 @@ def run_depth(qubo: Qubo, calibration: Calibration, *, depth: int, shots: int,
                         options={"backend_options": {"method": "statevector",
                                                        "max_parallel_threads": 1}})
     initial = np.random.default_rng(seed).uniform(-np.pi / 2, np.pi / 2, 2 * depth)
-    state = {"optimize_seconds": 0.0, "returned_at": None, "status": "CONVERGED"}
+    state = {"build_seconds": 0.0, "optimize_seconds": 0.0,
+             "returned_at": None, "status": "CONVERGED"}
 
     def optimizer(fun, x0, jac=None, bounds=None):
         start = monotonic()
+        state["build_seconds"] = start - build_start
         result, status = _run_optimizer(fun, x0, max_iter=max_iter, seconds=seconds)
         state["optimize_seconds"] = monotonic() - start
         state["returned_at"] = monotonic()
@@ -142,13 +144,12 @@ def run_depth(qubo: Qubo, calibration: Calibration, *, depth: int, shots: int,
 
     qaoa = QAOA(sampler, optimizer, reps=depth, initial_point=initial,
                 transpiler=pass_manager)
-    build_seconds = monotonic() - build_start
     result = qaoa.compute_minimum_eigenvalue(operator)
+    sample_seconds = max(0.0, monotonic() - state["returned_at"])
     counts = {bits: int(round(probability * shots))
               for bits, probability in result.eigenstate.items()}
     counts = _counts_in_index_order(counts, len(qubo.placements))
     if sum(counts.values()) != shots:
         raise ValueError("rounded QAOA eigenstate counts do not sum to requested shots")
-    sample_seconds = max(0.0, monotonic() - state["returned_at"])
-    return DepthSamples(counts, state["status"], build_seconds,
+    return DepthSamples(counts, state["status"], state["build_seconds"],
                         state["optimize_seconds"], sample_seconds)

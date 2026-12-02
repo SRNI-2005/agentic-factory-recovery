@@ -139,3 +139,59 @@ def test_run_depth_keeps_budget_status_and_samples():
                         max_iter=2, seconds=30)
     assert samples.optimizer_status == "ITERATION_LIMIT"
     assert sum(samples.counts.values()) == 64
+
+
+@pytest.mark.quantum
+@pytest.mark.parametrize(
+    ("status", "max_iter", "seconds"),
+    [("TIME_LIMIT", 10, 1), ("ITERATION_LIMIT", 2, 30)],
+)
+def test_run_depth_budget_guards_sample_best_parameters(
+    monkeypatch, status, max_iter, seconds
+):
+    pytest.importorskip("qiskit_aer")
+    import qiskit_algorithms
+    from coe.quantum import qaoa
+
+    sampled_parameters = []
+
+    class FakeQAOA:
+        def __init__(self, sampler, optimizer, *, reps, initial_point, transpiler):
+            self.optimizer = optimizer
+            self.initial_point = initial_point
+
+        def compute_minimum_eigenvalue(self, operator):
+            result = self.optimizer(
+                lambda x: {tuple(self.initial_point): 5.0,
+                           (0.25, -0.25): 1.0, (0.9, 0.9): 8.0}.get(tuple(x), 5.0),
+                self.initial_point, jac=None, bounds=None,
+            )
+            # Captured at the mocked sampler boundary, immediately before result creation.
+            sampled_parameters.append(tuple(result.x))
+            return SimpleNamespace(eigenstate={"00": 0.5, "11": 0.5})
+
+    def fake_minimize(fun, x0, **kwargs):
+        fun(x0)
+        fun([0.25, -0.25])
+        fun([0.9, 0.9])
+        return SimpleNamespace(success=True, message="ok", x=[0.9, 0.9], fun=8.0)
+
+    monkeypatch.setattr(qiskit_algorithms, "QAOA", FakeQAOA)
+    monkeypatch.setattr("scipy.optimize.minimize", fake_minimize)
+    real_optimizer = qaoa._run_optimizer
+    clock = iter((0.0, 0.0, 2.0)) if status == "TIME_LIMIT" else iter((0.0,) * 8)
+    monkeypatch.setattr(
+        qaoa, "_run_optimizer",
+        lambda fun, x0, *, max_iter, seconds: real_optimizer(
+            fun, x0, max_iter=max_iter, seconds=seconds, clock=lambda: next(clock)
+        ),
+    )
+
+    qubo = _qubo({(0, 0): 1, (1, 1): 2, (0, 1): -1}, constant=0)
+    calibration = Calibration(1, "enumeration", (), (1, 1), 1, 1, 0, 1.0)
+    samples = qaoa.run_depth(qubo, calibration, depth=1, shots=64, seed=42,
+                             max_iter=max_iter, seconds=seconds)
+
+    assert samples.optimizer_status == status
+    assert sampled_parameters == [(0.25, -0.25)]
+    assert sum(samples.counts.values()) == 64
