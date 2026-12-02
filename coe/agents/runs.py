@@ -20,7 +20,8 @@ def _ts(f: float) -> datetime:
 def record_run(instance_name: str, *, trigger: str, status: str,
                disruption_record_json: dict, started_at: float,
                finished_at: float,
-               final_status_version_id: int | None = None) -> int:
+               final_status_version_id: int | None = None,
+               node_timings_json: list[dict] | None = None) -> int:
     from coe.db.models.provenance import Instance
     from coe.db.models.recovery import RecoveryRun
     from coe.db.session import session_scope
@@ -32,6 +33,7 @@ def record_run(instance_name: str, *, trigger: str, status: str,
             instance_id=inst.id, trigger=trigger, status=status,
             disruption_record_json=disruption_record_json,
             final_status_version_id=final_status_version_id,
+            node_timings_json=node_timings_json,
             started_at=_ts(started_at), finished_at=_ts(finished_at))
         session.add(run)
         session.flush()

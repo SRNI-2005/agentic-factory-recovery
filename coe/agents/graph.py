@@ -23,6 +23,7 @@ from coe.agents.nodes.translate import TranslationFailed, run_translate
 from coe.agents.runs import InstanceRunLock, RunLockTimeout, record_run, write_proposals
 from coe.agents.safety import run_gate, verify_commit
 from coe.agents.state import RecoveryState
+from coe.agents.timing import NodeTimings
 from coe.config import get_settings
 
 
@@ -108,7 +109,8 @@ def make_verify_node():
     return _node
 
 
-def build_graph(client, *, max_retries: int | None = None):
+def build_graph(client, *, max_retries: int | None = None,
+                timings: NodeTimings | None = None):
     """Assemble §3.1. ``max_retries`` threads the runner's override into
     every LLM-retry loop (translate/strategy); None = settings default."""
 
@@ -127,20 +129,24 @@ def build_graph(client, *, max_retries: int | None = None):
         return "ingest" if state.source_message_id else "translate"
 
     g = StateGraph(RecoveryState)
-    g.add_node("entry", lambda s: s)
-    g.add_node("translate", translate_node)
-    g.add_node("ingest", _ingest_node)
-    g.add_node("machine_agent", machine_agent_node)
-    g.add_node("production_agent", production_agent_node)
-    g.add_node("inventory_agent", inventory_agent_node)
-    g.add_node("worker_agent", worker_agent_node)
-    g.add_node("strategy", strategy_node)
-    g.add_node("manager_compile", run_manager_compile)
-    g.add_node("solve_node", make_solve_node())
-    g.add_node("gate_node", make_gate_node())
-    g.add_node("commit_node", make_commit_node())
-    g.add_node("verify_node", make_verify_node())
-    g.add_node("explain_node", make_explain_node(client))
+    nodes = {
+        "entry": lambda s: s,
+        "translate": translate_node,
+        "ingest": _ingest_node,
+        "machine_agent": machine_agent_node,
+        "production_agent": production_agent_node,
+        "inventory_agent": inventory_agent_node,
+        "worker_agent": worker_agent_node,
+        "strategy": strategy_node,
+        "manager_compile": run_manager_compile,
+        "solve_node": make_solve_node(),
+        "gate_node": make_gate_node(),
+        "commit_node": make_commit_node(),
+        "verify_node": make_verify_node(),
+        "explain_node": make_explain_node(client),
+    }
+    for name, node in nodes.items():
+        g.add_node(name, timings.wrap(name, node) if timings else node)
 
     g.add_edge(START, "entry")
     g.add_conditional_edges("entry", route_entry,
@@ -249,7 +255,8 @@ def execute_recovery(instance_name: str, *, trigger: str,
         source_message_id=source_message_id,
         reference_clock=reference_clock)
 
-    app = build_graph(client, max_retries=max_retries)
+    timings = NodeTimings()
+    app = build_graph(client, max_retries=max_retries, timings=timings)
     status = "COMMITTED"
     try:
         with InstanceRunLock(instance_name, wait_seconds=lock_wait):
@@ -284,7 +291,8 @@ def execute_recovery(instance_name: str, *, trigger: str,
         disruption_record_json=record_json, started_at=started,
         finished_at=time.time(),
         final_status_version_id=getattr(final_state,
-                                        "committed_version_id", None))
+                                        "committed_version_id", None),
+        node_timings_json=timings.rows())
     verdicts = getattr(final_state, "round_verdicts", [])
     if verdicts:
         write_proposals(instance_name, run_id, verdicts)
@@ -319,7 +327,8 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
         source_message_id=source_message_id,
         reference_clock=reference_clock)
 
-    app = build_graph(client, max_retries=max_retries)
+    timings = NodeTimings()
+    app = build_graph(client, max_retries=max_retries, timings=timings)
     status = "COMMITTED"
     final_state = initial
     try:
@@ -355,7 +364,8 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
             instance_name, trigger=trigger, status=status,
             disruption_record_json=record_json, started_at=started,
             finished_at=_time.time(),
-            final_status_version_id=None)
+            final_status_version_id=None,
+            node_timings_json=timings.rows())
         yield {"status": status, "state": final_state, "run_id": run_id}
         return
     else:
@@ -371,7 +381,8 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
         disruption_record_json=record_json, started_at=started,
         finished_at=_time.time(),
         final_status_version_id=getattr(final_state,
-                                        "committed_version_id", None))
+                                        "committed_version_id", None),
+        node_timings_json=timings.rows())
     verdicts = getattr(final_state, "round_verdicts", [])
     if verdicts:
         write_proposals(instance_name, run_id, verdicts)
