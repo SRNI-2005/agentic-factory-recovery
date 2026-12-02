@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "fixture_id": "coe-research-v1",
+  "machines": ["M1", "M2"],
+  "jobs": [
+    {"job_id": "A", "deadline": 2, "weight": 2, "operations": [
+      {"operation_id": "A-1", "alternatives": {"M1": 1}},
+      {"operation_id": "A-2", "alternatives": {"M1": 1, "M2": 1}}
+    ]},
+    {"job_id": "B", "deadline": 1, "weight": 1, "operations": [
+      {"operation_id": "B-1", "alternatives": {"M1": 1, "M2": 1}}
+    ]},
+    {"job_id": "C", "deadline": 1, "weight": 3, "operations": [
+      {"operation_id": "C-1", "alternatives": {"M2": 1}}
+    ]}
+  ]
+}
