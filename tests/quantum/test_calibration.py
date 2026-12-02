@@ -136,4 +136,3 @@ def test_brute_fixture_independent_optimum_matches_calibrated_ground_states():
         decoded = tuple(p for p, bit in zip(qubo.placements, bits) if bit)
         score = score_schedule(fixture, decoded, horizon=2)
         assert score.weighted_tardiness == obj == reference_optimum
-
