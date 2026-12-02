@@ -22,6 +22,7 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8.0"]
+quantum = ["qiskit==2.6.2", "qiskit-aer==0.18.4", "qiskit-algorithms==0.4.0", "scipy==1.16.3", "numpy>=1.25.2,<2.6"]
 
 [build-system]
 requires = ["hatchling"]
@@ -38,4 +39,8 @@ markers = [
     "benchmark: Tier 1 MK01 optimality validation (spec §11)",
     "slow: long-running integration pins excluded from the quick gate",
     "llm: live-provider end-to-end tests (opt-in, spec §11 Tier 5)",
+    "quantum: tests requiring the opt-in Qiskit/Aer runtime",
 ]
+
+[tool.uv.dependency-groups]
+quantum = {requires-python = ">=3.14,<3.15"}
