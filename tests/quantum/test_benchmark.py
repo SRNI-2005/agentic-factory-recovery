@@ -41,10 +41,12 @@ def test_scoring_tie_break():
     higher = (higher_makespan[0], higher_makespan[1], "001", 9)
     assert _select_scored([higher, lower]) == lower
     low_tardiness = min(candidates, key=lambda row: row[0])
-    higher_tardiness = next(row for row in candidates if row[0] > low_tardiness[0])
+    higher_tardiness = next(row for row in candidates
+                            if row[0] > low_tardiness[0] and row[1] <= low_tardiness[1])
     low_cost = (low_tardiness[0], low_tardiness[1], "111", 9)
     high_cost = (higher_tardiness[0], higher_tardiness[1], "000", 9)
     assert low_cost[0] < high_cost[0]
+    assert (high_cost[1], high_cost[2]) < (low_cost[1], low_cost[2])
     assert _select_scored([high_cost, low_cost]) == low_cost
     first = (same_metrics[0][0], same_metrics[0][1], "101", 9)
     second = (same_metrics[1][0], same_metrics[1][1], "011", 9)
