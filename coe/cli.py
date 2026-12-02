@@ -1,5 +1,7 @@
 import argparse
+import json
 import subprocess
+from dataclasses import asdict
 from pathlib import Path
 
 
@@ -274,6 +276,83 @@ def _run_benchmark(args, client=None) -> None:
           "-> benchmark_report.json")
 
 
+def _run_quantum(args) -> None:
+    """Run the opt-in local QAOA research benchmark."""
+    from coe.config import get_settings
+
+    settings = get_settings()
+    if args.quantum_cmd == "solve" and args.p > settings.quantum_max_p:
+        args.command_parser.error(
+            f"depth {args.p} exceeds configured quantum_max_p="
+            f"{settings.quantum_max_p}")
+
+    from coe.quantum import benchmark as harness
+
+    try:
+        if args.quantum_cmd == "benchmark":
+            output = Path(args.out)
+            harness.benchmark(
+                Path(args.fixture), settings=settings,
+                depths=tuple(range(1, settings.quantum_max_p + 1)),
+                output=output)
+            print(output)
+            return
+
+        prepared = harness.prepare(
+            Path(args.fixture), seed=settings.quantum_seed,
+            ceiling=settings.quantum_var_ceiling)
+        proof = {
+            "fixture_id": prepared.fixture.fixture_id,
+            "fixture_sha256": prepared.fixture.sha256,
+            "variable_count": len(prepared.qubo.placements),
+            "reference": {
+                "status": prepared.reference.status,
+                "weighted_tardiness": prepared.reference.weighted_tardiness,
+                "makespan": prepared.reference.makespan,
+            },
+        }
+        if args.quantum_cmd == "calibrate":
+            print(json.dumps({"proof": proof,
+                              "calibration": asdict(prepared.calibration)},
+                             sort_keys=True))
+            return
+
+        from coe.quantum.qaoa import run_depth
+
+        samples = run_depth(
+            prepared.qubo, prepared.calibration, depth=args.p,
+            shots=settings.quantum_shots, seed=settings.quantum_seed,
+            max_iter=settings.quantum_optimizer_max_iter,
+            seconds=settings.quantum_time_limit_seconds)
+        row = harness.score_depth(prepared, args.p, samples,
+                                 shots=settings.quantum_shots)
+        print(json.dumps({"proof": proof, "result": row,
+                          "optimizer_status": samples.optimizer_status,
+                          "timings": {"build_seconds": samples.build_seconds,
+                                      "optimize_seconds": samples.optimize_seconds,
+                                      "sample_seconds": samples.sample_seconds}},
+                         sort_keys=True))
+    except ModuleNotFoundError as exc:
+        if exc.name == "qiskit" or (exc.name and exc.name.startswith(
+                ("qiskit_aer", "qiskit_algorithms"))):
+            raise SystemExit(
+                "quantum runtime is unavailable; run `uv run --python 3.14 "
+                "--group quantum ...`") from exc
+        raise SystemExit(f"quantum command failed: {exc}") from exc
+    except Exception as exc:
+        raise SystemExit(f"quantum command failed: {exc}") from exc
+
+
+def _positive_depth(value: str) -> int:
+    try:
+        depth = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("depth must be a positive integer") from exc
+    if depth < 1:
+        raise argparse.ArgumentTypeError("depth must be a positive integer")
+    return depth
+
+
 def _run_simulate(args) -> None:
     """simulate timeline: clone (default) -> engine walk -> print feed."""
     import uuid
@@ -464,6 +543,17 @@ def build_parser() -> argparse.ArgumentParser:
     bf.add_argument("--corpus", required=True)
     bf.add_argument("--seed", type=int, default=None)
 
+    quantum = sub.add_parser("quantum", help="local quantum research benchmark")
+    quantum_sub = quantum.add_subparsers(dest="quantum_cmd", required=True)
+    for name in ("calibrate", "solve", "benchmark"):
+        command = quantum_sub.add_parser(name)
+        command.add_argument("--fixture", required=True)
+        command.set_defaults(command_parser=command)
+    qsolve = quantum_sub.choices["solve"]
+    qsolve.add_argument("--p", type=_positive_depth, required=True)
+    qbenchmark = quantum_sub.choices["benchmark"]
+    qbenchmark.add_argument("--out", default="quantum_benchmark.json")
+
     sim = sub.add_parser("simulate",
                          help="replay a scripted disruption day")
     sim_sub = sim.add_subparsers(dest="simulate_cmd", required=True)
@@ -632,6 +722,9 @@ def main(argv=None) -> None:
     elif args.group == "benchmark":
         if args.benchmark_cmd == "fidelity":
             _run_benchmark(args)
+
+    elif args.group == "quantum":
+        _run_quantum(args)
 
     elif args.group == "simulate":
         _run_simulate(args)

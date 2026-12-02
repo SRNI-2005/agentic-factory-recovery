@@ -539,6 +539,34 @@ uv run python -m coe.cli dashboard [--port 8501]
 
 ## Testing
 
+### Phase 4 Quantum Research Benchmark
+
+The opt-in local QAOA study uses the versioned micro-instance at
+`tests/fixtures/quantum/micro_instance.json`. CP-SAT proves the same fixture's
+weighted-tardiness reference that the QUBO and independent sample decoder use.
+The Qiskit/Aer runtime is confined to local simulation; it is not part of the
+production recovery path. Fixture validation, CP-SAT proof, and calibration
+work without Aer. Sampling requires Python 3.14 and the `quantum` dependency
+group.
+
+The artifact separates CP-SAT time, shared QUBO build/calibration time, and
+per-depth build, optimization, and sampling time. `cp_sat_gap_tardiness` is the
+relative gap for true weighted tardiness. It is `null` when no feasible sample
+exists; `cp_sat_relative_makespan` is a separate comparison to the returned
+CP-SAT makespan. The results hash excludes timing and environment metadata.
+
+```bash
+uv run pytest -q tests/quantum -m "not slow"
+uv run --locked --python 3.14 --group quantum pytest -q tests/quantum
+uv run python -m coe.cli quantum calibrate --fixture tests/fixtures/quantum/micro_instance.json
+uv run --locked --python 3.14 --group quantum python -m coe.cli quantum solve --fixture tests/fixtures/quantum/micro_instance.json --p 2
+uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmark --fixture tests/fixtures/quantum/micro_instance.json --out /tmp/coe-quantum-benchmark.json
+```
+
+The benchmark command writes one JSON report with the fixture SHA-256 and a
+determinism hash. Reproduce it with the same fixture, seed, settings, and
+runtime; optimizer wall-time limits can affect a depth result.
+
 ```bash
 # Full suite (incl. slow pins, ~10 min)
 uv run pytest -q

@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +34,14 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     benchmark_translation_accuracy: float = 0.90
     recovery_lock_wait_seconds: int = 600
+
+    # --- Phase 4 local quantum research benchmark ---
+    quantum_max_p: int = Field(default=3, gt=0)
+    quantum_shots: int = Field(default=1024, gt=0)
+    quantum_seed: int = Field(default=42, ge=0)
+    quantum_time_limit_seconds: float = Field(default=300, gt=0)
+    quantum_optimizer_max_iter: int = Field(default=1000, gt=0)
+    quantum_var_ceiling: int = Field(default=24, gt=0)
 
 
 @lru_cache
