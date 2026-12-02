@@ -1,13 +1,13 @@
 {
-  "cases_sha256": "97919a720c8f9b94191311b35ead5626e61f0972665556f99159601facef74ec",
+  "cases_sha256": "7142d2a31cd173b679b31ca39e9229c5eac3fbd47c59aaf28a007d73d2a044c9",
   "corpus_id": "phase5-v1",
   "counts": {
     "development": 7,
     "evaluation": 3,
     "underlying_cases": 10
   },
-  "interval_semantics": "integer minute half-open [start,end); touching intervals do not overlap",
-  "material_semantics": "all receipts and consumption at a timestamp are netted before nonnegative reservoir balance check, matching CP-SAT reservoir event semantics",
+  "interval_semantics": "Integer half-open intervals [start,end). Audit uses adjudicated events announced by commit (known_at defaults to at), and restoration closes every active matching interval. Replay order breaks ties at equal effective times.",
+  "material_semantics": "Start from physical time-zero stock. Net announced receipts and all operation consumption at each effective timestamp before checking balances, including consumption by started work.",
   "provenance": "Synthetic, hand-authored research fixtures; not measured or representative plant data.",
   "references": [
     "docs/superpowers/specs/2026-08-22-phase5-integration-benchmarking-design.md \u00a76.1",

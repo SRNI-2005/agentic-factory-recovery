@@ -1,13 +1,35 @@
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
+from coe.research import cases
 from coe.research.cases import load_cases, state_at
 
 ROOT = Path(__file__).parents[2]
 CORPUS = ROOT / "data/corpus/phase5-v1"
+
+
+@pytest.fixture
+def corpus_copy(tmp_path):
+    return Path(shutil.copytree(CORPUS, tmp_path / "corpus"))
+
+
+def _rewrite_cases(root, change):
+    path = root / "cases.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    change(rows)
+    _write_cases(root, "".join(json.dumps(row) + "\n" for row in rows))
+
+
+def _write_cases(root, content):
+    (root / "cases.jsonl").write_text(content)
+    manifest = root / "manifest.json"
+    data = json.loads(manifest.read_text())
+    data["cases_sha256"] = hashlib.sha256(content.encode()).hexdigest()
+    manifest.write_text(json.dumps(data))
 
 
 def test_phase5_corpus_is_strict_hash_verified_and_split_safe():
@@ -17,51 +39,141 @@ def test_phase5_corpus_is_strict_hash_verified_and_split_safe():
     assert {c.underlying_case_id for c in dev}.isdisjoint(
         {c.underlying_case_id for c in evaluation}
     )
-    assert all(not hasattr(c, "adjudicated_events") for c in dev)
     assert state_at(dev[0], 10).machines
 
 
-def test_snapshot_checksum_tamper_is_rejected(tmp_path):
-    import shutil
-    shutil.copytree(CORPUS, tmp_path / "corpus")
-    root = tmp_path / "corpus"
-    snap = next((root / "snapshots").glob("*.json"))
-    data = json.loads(snap.read_text())
-    data["horizon"] += 1
-    snap.write_text(json.dumps(data))
+def test_snapshot_checksum_tamper_in_unselected_split_is_rejected(corpus_copy):
+    snap = corpus_copy / "snapshots/eval-ambiguity-restoration.json"
+    snap.write_text(snap.read_text() + " ")
     with pytest.raises(ValueError, match="hash"):
-        load_cases(root, split="development")
+        load_cases(corpus_copy, split="development")
 
 
-def test_duplicate_case_id_is_rejected(tmp_path):
-    import shutil
-    shutil.copytree(CORPUS, tmp_path / "corpus")
-    root = tmp_path / "corpus"
-    lines = (root / "cases.jsonl").read_text().splitlines()
-    (root / "cases.jsonl").write_text("\n".join([lines[0], lines[0]]) + "\n")
-    manifest = json.loads((root / "manifest.json").read_text())
-    manifest["cases_sha256"] = hashlib.sha256((root / "cases.jsonl").read_bytes()).hexdigest()
-    (root / "manifest.json").write_text(json.dumps(manifest))
-    with pytest.raises(ValueError, match="duplicate"):
-        load_cases(root, split="development")
+def test_duplicate_case_id_is_rejected(corpus_copy):
+    _rewrite_cases(corpus_copy, lambda rows: rows.append(rows[0]))
+    with pytest.raises(ValueError, match="duplicate case_id"):
+        load_cases(corpus_copy, split="development")
 
 
-def test_observations_are_hidden_until_reveal_time():
+@pytest.mark.parametrize("field", ["underlying_case_id", "scenario_seed"])
+def test_grouping_cannot_leak_across_splits(corpus_copy, field):
+    _rewrite_cases(corpus_copy, lambda rows: rows[-1].update({field: rows[0][field]}))
+    with pytest.raises(ValueError, match="leaks across splits"):
+        load_cases(corpus_copy, split="development")
+
+
+def test_manifest_version_and_counts_are_enforced(corpus_copy):
+    manifest = corpus_copy / "manifest.json"
+    data = json.loads(manifest.read_text())
+    manifest.write_text(json.dumps({**data, "version": 2}))
+    with pytest.raises(ValueError, match="version"):
+        load_cases(corpus_copy, split="development")
+    data["counts"]["development"] += 1
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="counts"):
+        load_cases(corpus_copy, split="development")
+
+
+@pytest.mark.parametrize("source", ["manifest", "rows", "snapshot"])
+def test_duplicate_json_keys_are_rejected_before_model_validation(corpus_copy, source):
+    if source == "manifest":
+        path = corpus_copy / "manifest.json"
+        path.write_text(path.read_text().replace('"version": 1', '"version": 1, "version": 1'))
+    elif source == "rows":
+        text = (corpus_copy / "cases.jsonl").read_text()
+        _write_cases(corpus_copy, text.replace('"scenario_seed":101', '"scenario_seed":101,"scenario_seed":101'))
+    else:
+        path = corpus_copy / "snapshots/smoke-m3-m2.json"
+        text = path.read_text().replace('"horizon":100', '"horizon":100,"horizon":100')
+        path.write_text(text)
+        _rewrite_cases(corpus_copy, lambda rows: rows[0].update(
+            snapshot_sha256=hashlib.sha256(text.encode()).hexdigest()
+        ))
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_cases(corpus_copy, split="development")
+
+
+@pytest.mark.parametrize("escape", ["absolute", "traversal", "symlink"])
+def test_snapshot_cannot_escape_corpus(corpus_copy, escape):
+    path = corpus_copy / "snapshots/smoke-m3-m2.json"
+    outside = corpus_copy.parent / "outside.json"
+    path.rename(outside)
+    path.symlink_to(outside)
+    ref = {
+        "absolute": str(outside),
+        "traversal": "../outside.json",
+        "symlink": str(path.relative_to(corpus_copy)),
+    }[escape]
+    _rewrite_cases(corpus_copy, lambda rows: rows[0].update(snapshot_path=ref))
+    with pytest.raises(ValueError, match="snapshot path"):
+        load_cases(corpus_copy, split="development")
+
+
+def test_invalid_event_reference_is_rejected_in_unselected_split(corpus_copy):
+    _rewrite_cases(corpus_copy, lambda rows: rows[-1]["events"][0].update(resource_id="M99"))
+    with pytest.raises(ValueError, match="event resource"):
+        load_cases(corpus_copy, split="development")
+
+
+def test_events_and_observations_must_be_in_chronological_order(corpus_copy):
+    _rewrite_cases(corpus_copy, lambda rows: rows[5]["events"].reverse())
+    with pytest.raises(ValueError, match="chronological"):
+        load_cases(corpus_copy, split="development")
+
+
+def test_inconsistent_public_identity_is_rejected(corpus_copy):
+    _rewrite_cases(corpus_copy, lambda rows: rows[-1]["public_case"].update(split="development"))
+    with pytest.raises(ValueError, match="identity"):
+        load_cases(corpus_copy, split="development")
+
+
+def test_policy_view_exposes_only_revealed_observations_without_truth_links():
+    case = next(c for c in load_cases(CORPUS, split="development") if c.case_id == "dev-overlapping-reports")
+    variant = case.public_case.variants[0]
+    early = cases.policy_view(case, 0, variant_id=variant.variant_id)
+    late = cases.policy_view(case, 6)
+    assert early.report == variant.text
+    assert len(early.observations) == 1
+    assert len(late.observations) == 3
+    serialized = early.model_dump_json()
+    for private in (
+        "truth_event_id", "resource_state", "actionable", "missing_fields",
+        "compound_report_diagnostic", "scenario_seed", "underlying_case_id",
+        "deferred", case.events[0].event_id, case.public_case.observations[-1].text,
+    ):
+        assert private not in serialized
+    wrong_case = load_cases(CORPUS, split="development")[0]
+    wrong = cases.policy_view(wrong_case, 5)
+    assert wrong.observations[0].resource_id == "M2"
+    assert "unavailable_machines" not in wrong.model_dump()
+
+
+def test_future_event_is_not_applied_before_announcement():
     case = load_cases(CORPUS, split="development")[0]
-    early = state_at(case, 0)
-    late = state_at(case, 100)
-    assert len(late.visible_observations) >= len(early.visible_observations)
-
-
-def test_future_event_is_not_applied_before_its_occurrence():
-    case = next(c for c in load_cases(CORPUS, split="development") if c.case_id == "smoke-m3-m2")
     assert not state_at(case, 4).unavailable_machines.get("M3")
     assert state_at(case, 5).unavailable_machines["M3"][0].start == 5
+    announced_events = (case.events[0].model_copy(update={"known_at": 1}),)
+    announced = case.model_copy(update={"events": announced_events})
+    assert state_at(announced, 1).unavailable_machines["M3"][0].start == 5
 
 
-def test_report_link_is_evaluation_only_not_a_policy_fact():
-    case = next(c for c in load_cases(CORPUS, split="development") if c.case_id == "smoke-m3-m2")
-    observation = state_at(case, 0).visible_observations[0]
-    assert observation.truth_event_id == case.events[0].event_id
-    assert observation.resource_id == "M2"
-    assert observation.truth_event_id != observation.resource_id
+def test_variant_id_cannot_be_reused_across_splits(corpus_copy):
+    def reuse(rows):
+        rows[-1]["public_case"]["variants"][0]["variant_id"] = (
+            rows[0]["public_case"]["variants"][0]["variant_id"]
+        )
+
+    _rewrite_cases(corpus_copy, reuse)
+    with pytest.raises(ValueError, match="variant leaks across splits"):
+        load_cases(corpus_copy, split="development")
+
+
+def test_loaded_case_and_resource_state_maps_are_immutable():
+    case = load_cases(CORPUS, split="development")[0]
+    state = state_at(case, 5)
+    with pytest.raises(TypeError):
+        case.snapshot.initial_stock["RESIN"] = 500
+    with pytest.raises(TypeError):
+        state.unavailable_machines["M3"] = ()
+    view = cases.policy_view(case, 5)
+    assert view.model_dump(mode="json")["snapshot"]["initial_stock"] == {}
