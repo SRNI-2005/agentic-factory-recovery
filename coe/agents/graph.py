@@ -244,6 +244,7 @@ def execute_recovery(instance_name: str, *, trigger: str,
     flushing buffered proposals even on failure paths.
     """
     started = time.time()
+    timings = NodeTimings()
     if client is None:
         from coe.agents.llm_client import make_llm_client
 
@@ -255,7 +256,6 @@ def execute_recovery(instance_name: str, *, trigger: str,
         source_message_id=source_message_id,
         reference_clock=reference_clock)
 
-    timings = NodeTimings()
     app = build_graph(client, max_retries=max_retries, timings=timings)
     status = "COMMITTED"
     try:
@@ -316,6 +316,7 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
     import time as _time
 
     started = _time.time()
+    timings = NodeTimings()
     if client is None:
         from coe.agents.llm_client import make_llm_client
 
@@ -327,7 +328,6 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
         source_message_id=source_message_id,
         reference_clock=reference_clock)
 
-    timings = NodeTimings()
     app = build_graph(client, max_retries=max_retries, timings=timings)
     status = "COMMITTED"
     final_state = initial

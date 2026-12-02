@@ -1,6 +1,9 @@
 import time
+from contextlib import nullcontext
+from typing import TypedDict
 
 import pytest
+
 
 def test_node_timings_records_repeated_nodes_and_exceptions():
     from coe.agents.timing import NodeTimings
@@ -28,27 +31,89 @@ def test_node_timings_records_repeated_nodes_and_exceptions():
 
 
 def test_instrumentation_overhead_stays_below_ten_milliseconds():
+    from langgraph.graph import END, START, StateGraph
+
     from coe.agents.timing import NodeTimings
 
-    count = 1000
+    class StubState(TypedDict):
+        count: int
 
-    def invoke(wrapped):
-        fn = (NodeTimings().wrap("noop", lambda n: n) if wrapped
-              else lambda n: n)
-        for i in range(count):
-            fn(i)
+    def increment(state: StubState) -> StubState:
+        return {"count": state["count"] + 1}
 
-    samples = []
-    for _ in range(10):
-        start = time.perf_counter_ns()
-        invoke(False)
-        plain = time.perf_counter_ns() - start
-        start = time.perf_counter_ns()
-        invoke(True)
-        timed = time.perf_counter_ns() - start
-        samples.append(timed - plain)
+    nodes = ("one", "two", "three", "four")
+    repetitions = 16
 
-    assert min(samples) < 10_000_000
+    def compile_graph(timings=None):
+        builder = StateGraph(StubState)
+        for name in nodes:
+            builder.add_node(name, timings.wrap(name, increment) if timings else increment)
+        path = (START, *nodes, END)
+        for source, target in zip(path, path[1:]):
+            builder.add_edge(source, target)
+        return builder.compile()
+
+    timings = NodeTimings()
+    plain = compile_graph()
+    timed = compile_graph(timings)
+    initial = {"count": 0}
+
+    # Warm both graphs before measuring their invocations.
+    assert plain.invoke(initial) == timed.invoke(initial) == {"count": len(nodes)}
+
+    def elapsed_ns(app):
+        started = time.perf_counter_ns()
+        app.invoke(initial)
+        return time.perf_counter_ns() - started
+
+    differences = []
+    for repetition in range(repetitions):
+        if repetition % 2 == 0:
+            plain_ns, timed_ns = elapsed_ns(plain), elapsed_ns(timed)
+        else:
+            timed_ns, plain_ns = elapsed_ns(timed), elapsed_ns(plain)
+        differences.append(timed_ns - plain_ns)
+
+    assert len(timings.rows()) == (repetitions + 1) * len(nodes)
+    # Count every slowdown so faster pairs cannot cancel a regression.
+    overhead_ns = sum(max(0, difference) for difference in differences)
+    assert overhead_ns < 10_000_000, f"{overhead_ns / 1e6:.3f} ms over {repetitions} pairs"
+
+
+@pytest.mark.parametrize("streaming", [False, True], ids=["regular", "streaming"])
+def test_node_offsets_include_client_setup(monkeypatch, streaming):
+    from coe.agents import graph, llm_client
+    from coe.agents.timing import NodeTimings
+
+    now_ns = 0
+    recorded = {}
+
+    def make_client():
+        nonlocal now_ns
+        now_ns += 2_000_000_000
+        return object()
+
+    def fail_translate(*args, **kwargs):
+        raise RuntimeError("injected graph failure")
+
+    def capture_run(instance_name, **run):
+        recorded.update(run)
+        return 1
+
+    monkeypatch.setattr(llm_client, "make_llm_client", make_client)
+    monkeypatch.setattr(graph, "NodeTimings", lambda: NodeTimings(clock=lambda: now_ns))
+    monkeypatch.setattr(graph, "run_translate", fail_translate)
+    monkeypatch.setattr(graph, "InstanceRunLock", lambda *args, **kwargs: nullcontext())
+    monkeypatch.setattr(graph, "record_run", capture_run)
+
+    if streaming:
+        output = list(graph.execute_recovery_streaming("test", trigger="CLI"))[-1]
+    else:
+        output = graph.execute_recovery("test", trigger="CLI")
+
+    assert output["status"] == "STREAMING_ERROR"
+    entry = recorded["node_timings_json"][0]
+    assert entry == {"node": "entry", "started_at": 2.0, "ended_at": 2.0}
 
 
 @pytest.fixture
@@ -67,23 +132,10 @@ def test_recorded_failure_persists_node_timings(
     from sqlalchemy import text
     from coe.db.session import make_engine
 
-    class FailingApp:
-        def __init__(self, timings):
-            self.timings = timings
+    def fail_translate(*args, **kwargs):
+        raise RuntimeError("injected graph failure")
 
-        def _fail(self, _state):
-            raise RuntimeError("injected graph failure")
-
-        def invoke(self, initial):
-            return self.timings.wrap("translate", self._fail)(initial)
-
-        def stream(self, initial, stream_mode=None):
-            self.timings.wrap("translate", self._fail)(initial)
-            yield {"translate": None}
-
-    monkeypatch.setattr(
-        graph_mod, "build_graph",
-        lambda client, *, max_retries=None, timings=None: FailingApp(timings))
+    monkeypatch.setattr(graph_mod, "run_translate", fail_translate)
 
     if streaming:
         output = list(graph_mod.execute_recovery_streaming(
@@ -99,8 +151,10 @@ def test_recorded_failure_persists_node_timings(
         saved = conn.execute(text(
             "SELECT node_timings_json FROM recovery_runs WHERE id=:id"),
             {"id": output["run_id"]}).scalar_one()
-    assert [row["node"] for row in saved] == ["translate"]
-    assert 0 <= saved[0]["started_at"] <= saved[0]["ended_at"]
+    assert [row["node"] for row in saved] == ["entry", "translate"]
+    entry, translate = saved
+    assert (0 <= entry["started_at"] <= entry["ended_at"]
+            <= translate["started_at"] <= translate["ended_at"])
 
 
 @pytest.mark.db
