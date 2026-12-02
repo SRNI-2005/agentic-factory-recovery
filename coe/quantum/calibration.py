@@ -96,11 +96,6 @@ def _enumerate_many(qubo: Qubo, weights: tuple[tuple[int, int], ...]) -> tuple[_
     return tuple(tuple(row) for row in stats)
 
 
-def _enumerate(qubo: Qubo, p_sum: int, p_pair: int) -> _Minima:
-    """Exact single-cell enumeration, also useful for independent checks."""
-    return _enumerate_many(qubo, ((p_sum, p_pair),))[0]
-
-
 def _enumerate_grid(qubo: Qubo, base: int) -> list[tuple[int, int, int, int, _Minima]]:
     cells = [(s, p, base * s, base * p)
              for s in PENALTY_MULTIPLIERS for p in PENALTY_MULTIPLIERS]
