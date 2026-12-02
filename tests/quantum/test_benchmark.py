@@ -1,10 +1,11 @@
 from pathlib import Path
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from coe.quantum.benchmark import canonical_bytes, prepare, _score_counts, write_report
-from coe.quantum.schedule import Placement, score_schedule
+from coe.quantum.schedule import enumerate_schedules, score_schedule
 
 FIXTURE = Path("tests/fixtures/quantum/micro_instance.json")
 
@@ -21,19 +22,27 @@ def test_samples_weight_feasibility_by_counts():
 
 def test_scoring_tie_break():
     prepared = prepare(FIXTURE, seed=42, ceiling=24)
-    width = len(prepared.qubo.placements)
-    feasible = {}
-    for i in range(1 << width):
-        bits = format(i, f"0{width}b")
-        if prepared.qubo.components(bits)[1:] == (0, 0):
-            placements = tuple(p for bit, p in zip(bits, prepared.qubo.placements) if bit == "1")
-            score = score_schedule(prepared.fixture, placements, horizon=prepared.reference.makespan)
-            feasible[bits] = score
-    row = _score_counts(prepared, {bits: 1 for bits in feasible}, depth=1, optimizer_status="CONVERGED")
-    expected_bits = min(feasible, key=lambda b: (feasible[b].weighted_tardiness, feasible[b].makespan, b))
-    expected = feasible[expected_bits]
-    assert (row["decoded_tardiness"], row["decoded_makespan"]) == (
-        expected.weighted_tardiness, expected.makespan)
+    candidates = []
+    for schedule in enumerate_schedules(prepared.fixture, horizon=4):
+        score = score_schedule(prepared.fixture, schedule, horizon=4)
+        candidates.append((score.weighted_tardiness, score.makespan, schedule))
+    # Independent legal scores supply a tardiness tie at different makespans and
+    # a second tie on both metrics; synthetic canonical vectors isolate bit ordering.
+    different_makespans = next((left, right) for i, left in enumerate(candidates)
+                               for right in candidates[i + 1:]
+                               if left[0] == right[0] and left[1] != right[1])
+    same_metrics = next((left, right) for i, left in enumerate(candidates)
+                        for right in candidates[i + 1:]
+                        if left[:2] == right[:2])
+    from coe.quantum.benchmark import _select_scored
+    lower_makespan = min(different_makespans, key=lambda row: row[1])
+    higher_makespan = max(different_makespans, key=lambda row: row[1])
+    lower = (lower_makespan[0], lower_makespan[1], "101", 9)
+    higher = (higher_makespan[0], higher_makespan[1], "001", 9)
+    assert _select_scored([higher, lower]) == lower
+    first = (same_metrics[0][0], same_metrics[0][1], "101", 9)
+    second = (same_metrics[1][0], same_metrics[1][1], "011", 9)
+    assert _select_scored([first, second]) == second
 
 
 def test_no_feasible_samples():
@@ -60,6 +69,33 @@ def test_sample_validation_and_shot_total():
         _score_counts(prepared, {bits: 3}, depth=1, optimizer_status="CONVERGED", shots=4)
     with pytest.raises(ValueError, match="invalid sampled bitstring"):
         _score_counts(prepared, {"bad": 1}, depth=1, optimizer_status="CONVERGED")
+
+
+def test_duplicate_depths_rejected_before_preparation(monkeypatch):
+    from coe.quantum import benchmark as module
+    settings = SimpleNamespace(quantum_shots=4, quantum_seed=42,
+        quantum_time_limit_seconds=1, quantum_optimizer_max_iter=1,
+        quantum_var_ceiling=24, quantum_max_p=3)
+    monkeypatch.setattr(module, "prepare", lambda *args, **kwargs: pytest.fail("prepared duplicate sweep"))
+    with pytest.raises(ValueError, match="duplicate"):
+        module.benchmark(FIXTURE, settings=settings, depths=(1, 1), output=None)
+
+
+def test_benchmark_validates_backend_counts_before_shot_total(monkeypatch):
+    from coe.quantum import benchmark as module, qaoa
+    prepared = prepare(FIXTURE, seed=42, ceiling=24)
+    width = len(prepared.qubo.placements)
+    bits = next(format(i, f"0{width}b") for i in range(1 << width)
+                if prepared.qubo.components(format(i, f"0{width}b"))[1:] == (0, 0))
+    settings = SimpleNamespace(quantum_shots=2, quantum_seed=42,
+        quantum_time_limit_seconds=1, quantum_optimizer_max_iter=1,
+        quantum_var_ceiling=24, quantum_max_p=1)
+    samples = SimpleNamespace(counts={bits: True}, optimizer_status="CONVERGED",
+                              build_seconds=0, optimize_seconds=0, sample_seconds=0)
+    monkeypatch.setattr(module, "prepare", lambda *args, **kwargs: prepared)
+    monkeypatch.setattr(qaoa, "run_depth", lambda *args, **kwargs: samples)
+    with pytest.raises(ValueError, match="invalid sample count"):
+        module.benchmark(FIXTURE, settings=settings, depths=(1,), output=None)
 
 
 def test_atomic_report_writer(tmp_path):

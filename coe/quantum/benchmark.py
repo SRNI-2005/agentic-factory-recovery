@@ -13,13 +13,17 @@ from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
 from time import monotonic
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
 from .calibration import Calibration, calibrate
 from .fixture import Fixture, load_fixture
 from .reference import Reference, solve_reference
 from .schedule import InvalidSchedule, Placement, score_schedule
 from .qubo import Qubo, build_qubo
+
+if TYPE_CHECKING:
+    from ..config import Settings
+    from .qaoa import DepthSamples
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,10 @@ def _gap(value: int, reference: int) -> float | None:
     if reference:
         return (value - reference) / reference
     return 0.0 if value == 0 else None
+
+
+def _select_scored(valid: list[tuple[int, int, str, int]]) -> tuple[int, int, str, int] | None:
+    return min(valid, key=lambda row: (row[0], row[1], row[2])) if valid else None
 
 
 def _score_counts(prepared: PreparedBenchmark, counts: Mapping[str, int], *, depth: int,
@@ -85,7 +93,7 @@ def _score_counts(prepared: PreparedBenchmark, counts: Mapping[str, int], *, dep
         valid_bits.add(bits)
     if shots is not None and total != shots:
         raise ValueError(f"sample counts total {total}, expected {shots} shots")
-    chosen = min(valid) if valid else None
+    chosen = _select_scored(valid)
     tardiness, makespan, bits, objective = chosen if chosen else (None, None, None, None)
     return {
         "p": depth, "qubits": width, "optimizer_status": optimizer_status,
@@ -97,9 +105,10 @@ def _score_counts(prepared: PreparedBenchmark, counts: Mapping[str, int], *, dep
     }
 
 
-def score_depth(prepared: PreparedBenchmark, depth: int, samples) -> dict:
+def score_depth(prepared: PreparedBenchmark, depth: int, samples: DepthSamples, *,
+                shots: int | None = None) -> dict:
     return _score_counts(prepared, samples.counts, depth=depth,
-                         optimizer_status=samples.optimizer_status)
+                         optimizer_status=samples.optimizer_status, shots=shots)
 
 
 def _normalized(value):
@@ -156,12 +165,15 @@ def _package_versions() -> dict[str, str | None]:
             "ortools": version("ortools")}
 
 
-def benchmark(path: Path, *, settings, depths: tuple[int, ...], output: Path | None) -> dict:
+def benchmark(path: Path, *, settings: Settings, depths: tuple[int, ...],
+              output: Path | None) -> dict:
     shots, seed = settings.quantum_shots, settings.quantum_seed
     seconds, max_iter = settings.quantum_time_limit_seconds, settings.quantum_optimizer_max_iter
     ceiling = settings.quantum_var_ceiling
     if not depths or any(type(value) is not int or value < 1 for value in depths):
         raise ValueError("depths must be a nonempty tuple of positive integers")
+    if len(set(depths)) != len(depths):
+        raise ValueError("depths cannot contain duplicates")
     if any(depth > settings.quantum_max_p for depth in depths):
         raise ValueError("requested depth exceeds quantum_max_p")
     if any(type(value) is not int or value < 1 for value in (shots, max_iter, ceiling)):
@@ -175,9 +187,7 @@ def benchmark(path: Path, *, settings, depths: tuple[int, ...], output: Path | N
     for depth in depths:
         samples = run_depth(prepared.qubo, prepared.calibration, depth=depth, shots=shots,
                             seed=seed, max_iter=max_iter, seconds=seconds)
-        if sum(samples.counts.values()) != shots:
-            raise ValueError(f"sample counts total {sum(samples.counts.values())}, expected {shots} shots")
-        depth_rows.append(score_depth(prepared, depth, samples))
+        depth_rows.append(score_depth(prepared, depth, samples, shots=shots))
         depth_timings.append({"p": depth, "build_seconds": samples.build_seconds,
                               "optimize_seconds": samples.optimize_seconds,
                               "sample_seconds": samples.sample_seconds})
