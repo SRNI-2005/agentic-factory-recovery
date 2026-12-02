@@ -31,6 +31,8 @@ def _snapshot(case, **fields):
 
 def test_independent_audit_rejects_wrong_m2_when_truth_is_m3_outage():
     case = _case("smoke-m3-m2")
+    commit_minute = case.public_case.observations[0].reveal_at
+    assert commit_minute == 0
     incumbent = case.snapshot.assignments[0]
     wrong = _scheduled(incumbent, 10, machine="M3")
     correct = _scheduled(wrong, 10, machine="M2")
@@ -56,11 +58,12 @@ def test_independent_audit_rejects_wrong_m2_when_truth_is_m3_outage():
 
     wrong_solution = {"assignments": [wrong.model_dump()]}
     assert check_solution(payload("M2"), wrong_solution) == []
-    result = audit_schedule(state_at(case, 5), [wrong])
+    state = state_at(case, commit_minute)
+    result = audit_schedule(state, [wrong])
     assert [(v.code, v.resource_id) for v in result.violations] == [("MACHINE_UNAVAILABLE", "M3")]
     assert check_solution(payload("M3"), wrong_solution)
     assert check_solution(payload("M3"), {"assignments": [correct.model_dump()]}) == []
-    assert audit_schedule(state_at(case, 5), [correct]).valid
+    assert audit_schedule(state, [correct]).valid
 
 
 def test_receipt_can_supply_same_minute_consumption_but_only_when_known():
@@ -120,6 +123,8 @@ def test_restore_closes_machine_outage_and_checks_setup_as_occupancy():
 def test_hindsight_reports_disruption_starting_mid_processing_without_changing_freeze_boundary():
     case = _case("smoke-m3-m2")
     candidate = _scheduled(case.snapshot.assignments[0], 3, machine="M3")
+    unannounced = case.events[0].model_copy(update={"known_at": None})
+    case = case.model_copy(update={"events": (unannounced,)})
     assert audit_schedule(state_at(case, 0), [candidate]).valid
     state = state_at(case, 0, truth_through=case.snapshot.horizon)
     assert {v.code for v in audit_schedule(state, [candidate]).violations} == {"MACHINE_UNAVAILABLE"}
