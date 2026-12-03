@@ -17,6 +17,7 @@ class RecoveryState(BaseModel):
     trigger: Literal["CLI", "MQTT"] = "CLI"
     run_id: int | None = None                 # recovery_runs row (§7)
     source_message_id: str | None = None      # MQTT dedup key (§3.4)
+    ingest_allowed: bool | None = None        # optional research pre-ingest gate
     narrative: str = ""
     reference_clock: int | None = None        # §4.1 layer 4
     disruption_record: dict | None = None

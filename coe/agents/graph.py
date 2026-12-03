@@ -109,29 +109,53 @@ def make_verify_node():
     return _node
 
 
+def make_pre_ingest_node(check):
+    """Run an optional replay policy check after translation, before writes."""
+    def _node(state: RecoveryState) -> RecoveryState:
+        decision = check(state)
+        accepted = getattr(decision, "accepted", decision)
+        return state.model_copy(update={"ingest_allowed": bool(accepted)})
+
+    return _node
+
+
 def build_graph(client, *, max_retries: int | None = None,
-                timings: NodeTimings | None = None):
+                timings: NodeTimings | None = None, pre_ingest=None,
+                policy_options: dict | None = None):
     """Assemble §3.1. ``max_retries`` threads the runner's override into
     every LLM-retry loop (translate/strategy); None = settings default."""
 
+    options = policy_options or {}
+    translation_client = options.get("translation_client", client)
+    strategy_client = options.get("strategy_client", client)
+
     def translate_node(state):
-        return run_translate(state, client=client,
+        return run_translate(state, client=translation_client,
                              max_retries=max_retries)
 
     def strategy_node(state):
         passes = state.material_reactive_passes \
             + (1 if state.material_reactive else 0)
-        out = run_strategy_round(state, client=client,
+        if options.get("strategy_enabled", True) is False:
+            return state.model_copy(update={"round_count": state.round_count + 1,
+                                            "strategy_final": True})
+        out = run_strategy_round(state, client=strategy_client,
                                  max_retries=max_retries)
         return out.model_copy(update={"material_reactive_passes": passes})
 
     def route_entry(state):
-        return "ingest" if state.source_message_id else "translate"
+        if state.source_message_id:
+            return "pre_ingest" if pre_ingest else "ingest"
+        return "translate"
+
+    def route_after_pre_ingest(state):
+        return "ingest" if state.ingest_allowed is not False else "END"
 
     g = StateGraph(RecoveryState)
     nodes = {
         "entry": lambda s: s,
         "translate": translate_node,
+        **({"pre_ingest": make_pre_ingest_node(pre_ingest)} if pre_ingest else {}),
         "ingest": _ingest_node,
         "machine_agent": machine_agent_node,
         "production_agent": production_agent_node,
@@ -149,9 +173,16 @@ def build_graph(client, *, max_retries: int | None = None,
         g.add_node(name, timings.wrap(name, node) if timings else node)
 
     g.add_edge(START, "entry")
-    g.add_conditional_edges("entry", route_entry,
-                            {"ingest": "ingest", "translate": "translate"})
-    g.add_edge("translate", "ingest")
+    entry_routes = {"ingest": "ingest", "translate": "translate"}
+    if pre_ingest:
+        entry_routes["pre_ingest"] = "pre_ingest"
+    g.add_conditional_edges("entry", route_entry, entry_routes)
+    if pre_ingest:
+        g.add_edge("translate", "pre_ingest")
+        g.add_conditional_edges("pre_ingest", route_after_pre_ingest,
+                                {"ingest": "ingest", "END": END})
+    else:
+        g.add_edge("translate", "ingest")
     g.add_edge("ingest", "machine_agent")
     g.add_edge("machine_agent", "production_agent")
     g.add_edge("production_agent", "inventory_agent")
@@ -222,6 +253,8 @@ def _terminal_status(state: RecoveryState) -> str:
     GATE_FAILED → VERIFIER_ROLLBACK → COMMITTED. Pure; unit-testable.
     VERIFIER_ROLLBACK keys off ``passed`` so it covers both the violation
     case and verify_commit's no-committed-version degenerate."""
+    if state.ingest_allowed is False:
+        return "EVIDENCE_HOLD"
     if (state.solution or {}).get("status") in ("INFEASIBLE", "UNKNOWN"):
         return "SOLVE_INFEASIBLE"        # UNKNOWN mapped; see report notes
     if not (state.gate_result or {}).get("passed"):
@@ -237,7 +270,8 @@ def execute_recovery(instance_name: str, *, trigger: str,
                      source_message_id: str | None = None,
                      reference_clock: int | None = None,
                      client=None, lock_wait: float | None = None,
-                     max_retries: int | None = None) -> dict:
+                     max_retries: int | None = None, pre_ingest=None,
+                     policy_options: dict | None = None) -> dict:
     """One full graph execution under the per-instance lock (§7).
 
     Records exactly one recovery_runs row per invocation (criterion 8),
@@ -256,7 +290,8 @@ def execute_recovery(instance_name: str, *, trigger: str,
         source_message_id=source_message_id,
         reference_clock=reference_clock)
 
-    app = build_graph(client, max_retries=max_retries, timings=timings)
+    app = build_graph(client, max_retries=max_retries, timings=timings,
+                      pre_ingest=pre_ingest, policy_options=policy_options)
     status = "COMMITTED"
     try:
         with InstanceRunLock(instance_name, wait_seconds=lock_wait):
@@ -305,7 +340,9 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
                                source_message_id: str | None = None,
                                reference_clock: int | None = None,
                                client=None, lock_wait: float | None = None,
-                               max_retries: int | None = None):
+                               max_retries: int | None = None,
+                               pre_ingest=None,
+                               policy_options: dict | None = None):
     """Streaming twin of execute_recovery (dashboard design §4 Cockpit).
 
     Yields {'node': <name>} at each LangGraph update boundary, then a
@@ -328,7 +365,8 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
         source_message_id=source_message_id,
         reference_clock=reference_clock)
 
-    app = build_graph(client, max_retries=max_retries, timings=timings)
+    app = build_graph(client, max_retries=max_retries, timings=timings,
+                      pre_ingest=pre_ingest, policy_options=policy_options)
     status = "COMMITTED"
     final_state = initial
     try:

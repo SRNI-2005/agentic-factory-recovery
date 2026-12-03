@@ -276,6 +276,25 @@ def _run_benchmark(args, client=None) -> None:
           "-> benchmark_report.json")
 
 
+def _run_e2e_benchmark(args) -> None:
+    """Run the Phase 5 paired replay without importing quantum code."""
+    if args.client_mode == "live":
+        raise SystemExit("live providers are disabled for this replay command")
+    from coe.config import get_settings
+    from coe.research.cases import load_cases
+    from coe.research.replay import DatabaseReplayAdapter, run_replay
+
+    seed = get_settings().default_seed if args.seed is None else args.seed
+    cases = load_cases(Path(args.corpus), split=args.split)
+    output = run_replay(
+        cases, repeats=args.repeats, seed=seed, client_mode=args.client_mode,
+        output=Path(args.output), adapter=DatabaseReplayAdapter(),
+        evidence_modes=((False, True) if args.evidence_check == "both"
+                        else (args.evidence_check == "on",)),
+    )
+    print(output)
+
+
 def _run_quantum(args) -> None:
     """Run the opt-in local QAOA research benchmark."""
     from coe.config import get_settings
@@ -542,6 +561,18 @@ def build_parser() -> argparse.ArgumentParser:
     bf = bm_sub.add_parser("fidelity")
     bf.add_argument("--corpus", required=True)
     bf.add_argument("--seed", type=int, default=None)
+    from coe.config import get_settings
+    be = bm_sub.add_parser("e2e")
+    be.add_argument("--corpus", required=True)
+    be.add_argument("--split", choices=("development", "evaluation"),
+                     default="evaluation")
+    be.add_argument("--repeats", type=int, default=get_settings().e2e_repeats)
+    be.add_argument("--seed", type=int, default=None)
+    be.add_argument("--client-mode", choices=("scripted", "live"),
+                     default="scripted")
+    be.add_argument("--evidence-check", choices=("off", "on", "both"),
+                     default="both")
+    be.add_argument("--output", default="recovery_replay.json")
 
     quantum = sub.add_parser("quantum", help="local quantum research benchmark")
     quantum_sub = quantum.add_subparsers(dest="quantum_cmd", required=True)
@@ -722,6 +753,8 @@ def main(argv=None) -> None:
     elif args.group == "benchmark":
         if args.benchmark_cmd == "fidelity":
             _run_benchmark(args)
+        elif args.benchmark_cmd == "e2e":
+            _run_e2e_benchmark(args)
 
     elif args.group == "quantum":
         _run_quantum(args)
