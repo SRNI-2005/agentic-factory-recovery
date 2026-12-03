@@ -30,7 +30,8 @@
               "machine_id": "M1",
               "processing_time": 2
             }
-          ]
+          ],
+          "due": 2
         }
       ],
       "assignments": []
@@ -82,7 +83,8 @@
         }
       ],
       "assignments": []
-    }
+    },
+    "min_productive_minutes": 1
   },
   "zero_prefix": {
     "event_time": 0,
@@ -152,6 +154,182 @@
         }
       ],
       "assignments": []
+    }
+  },
+  "setup_crossing": {
+    "event_time": 1,
+    "reply_min": 1,
+    "reply_max": 3,
+    "horizon": 5,
+    "max_weighted_tardiness": 0,
+    "hypotheses": [
+      "left",
+      "right"
+    ],
+    "unavailable_machines": {
+      "left": {
+        "M3": [
+          [
+            1,
+            5
+          ]
+        ]
+      },
+      "right": {
+        "M2": [
+          [
+            1,
+            5
+          ]
+        ]
+      }
+    },
+    "snapshot": {
+      "horizon": 5,
+      "machines": [
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "workers": [],
+      "assignments": [],
+      "machine_initial_families": {
+        "M1": "initial"
+      },
+      "setups": [
+        {
+          "machine_id": "M1",
+          "from_family": "initial",
+          "to_family": "A",
+          "duration": 2
+        }
+      ],
+      "operations": [
+        {
+          "operation_id": "prepare",
+          "job_id": "priority",
+          "sequence": 0,
+          "family": "A",
+          "due": 5,
+          "alternatives": [
+            {
+              "machine_id": "M1",
+              "processing_time": 2
+            }
+          ]
+        },
+        {
+          "operation_id": "choose",
+          "job_id": "other",
+          "sequence": 0,
+          "due": 3,
+          "alternatives": [
+            {
+              "machine_id": "M2",
+              "processing_time": 1
+            },
+            {
+              "machine_id": "M3",
+              "processing_time": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "worker_sequence": {
+    "event_time": 1,
+    "reply_min": 1,
+    "reply_max": 4,
+    "horizon": 5,
+    "max_weighted_tardiness": 2,
+    "hypotheses": [
+      "left",
+      "right"
+    ],
+    "unavailable_machines": {
+      "left": {},
+      "right": {}
+    },
+    "snapshot": {
+      "horizon": 5,
+      "machines": [
+        "M1",
+        "M2"
+      ],
+      "workers": [
+        "W"
+      ],
+      "setups": [
+        {
+          "machine_id": "M2",
+          "from_family": null,
+          "to_family": "A",
+          "duration": 1
+        }
+      ],
+      "assignments": [
+        {
+          "operation_id": "running",
+          "job_id": "J1",
+          "machine_id": "M1",
+          "worker_id": "W",
+          "start": 0,
+          "end": 2,
+          "processing_time": 2,
+          "setup_start": 0,
+          "setup_end": 0,
+          "setup_time": 0
+        }
+      ],
+      "operations": [
+        {
+          "operation_id": "running",
+          "job_id": "J1",
+          "sequence": 0,
+          "alternatives": [
+            {
+              "machine_id": "M1",
+              "processing_time": 1,
+              "workers": {
+                "W": 2
+              }
+            }
+          ]
+        },
+        {
+          "operation_id": "following",
+          "job_id": "J1",
+          "sequence": 1,
+          "family": "A",
+          "due": 3,
+          "weight": 2,
+          "alternatives": [
+            {
+              "machine_id": "M2",
+              "processing_time": 1,
+              "workers": {
+                "W": 2
+              }
+            }
+          ]
+        },
+        {
+          "operation_id": "contender",
+          "job_id": "J2",
+          "sequence": 0,
+          "due": 5,
+          "alternatives": [
+            {
+              "machine_id": "M1",
+              "processing_time": 2,
+              "workers": {
+                "W": 1
+              }
+            }
+          ]
+        }
+      ]
     }
   }
 }
