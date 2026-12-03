@@ -32,6 +32,16 @@ class EvidenceDecision:
     missing_fields: tuple[str, ...] = ()
     conflicting_fields: tuple[str, ...] = ()
     question: str | None = None
+    invalid_fields: tuple[str, ...] = ()
+    validation_error: str | None = None
+
+
+def _valid_value(field, value):
+    if field in {"occurred_at", "start", "end"}:
+        return type(value) is int and value >= 0
+    if field in {"quantity", "estimated_downtime", "estimated_absence"}:
+        return type(value) is int and value > 0
+    return isinstance(value, str) and bool(value.strip())
 
 
 def check_evidence(
@@ -46,6 +56,7 @@ def check_evidence(
                                    *(key for key in _QUESTIONS if key in draft))))
     missing = []
     conflicts = []
+    invalid = []
     sources = {}
     for key in critical:
         values = [(observation.get("source_id", index), observation[key])
@@ -54,6 +65,11 @@ def check_evidence(
         if not values:
             missing.append(key)
             continue
+        draft_value = draft.get(key)
+        if any(not _valid_value(key, value) for _, value in values) or (
+                draft_value is not None and not _valid_value(key, draft_value)):
+            invalid.append(key)
+            continue
         distinct = {value for _, value in values}
         if len(distinct) > 1:
             conflicts.append(key)
@@ -61,7 +77,8 @@ def check_evidence(
             sources[key] = values[0][0]
         else:
             conflicts.append(key)
-    if missing or conflicts:
-        target = (conflicts or missing)[0]
-        return EvidenceDecision(False, sources, tuple(missing), tuple(conflicts), _QUESTIONS[target])
+    if missing or conflicts or invalid:
+        target = (invalid or conflicts or missing)[0]
+        return EvidenceDecision(False, sources, tuple(missing), tuple(conflicts),
+                                _QUESTIONS[target], tuple(invalid))
     return EvidenceDecision(True, sources)

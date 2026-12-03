@@ -61,6 +61,10 @@ def run_replay(cases, *, repeats: int, seed: int, client_mode: str,
     if not modes or any(type(mode) is not bool for mode in modes):
         raise ValueError("evidence_modes must contain booleans")
 
+    if any(modes) and not getattr(adapter, "supports_evidence", True):
+        raise ValueError("the evidence experiment requires an authored Phase 5 corpus")
+    if hasattr(adapter, "validate_cases"):
+        adapter.validate_cases(cases)
     attempts = []
     seen_ids = set()
     case_inventory = []
@@ -88,7 +92,8 @@ def run_replay(cases, *, repeats: int, seed: int, client_mode: str,
                         row = dict(result)
                         event_id = row.get("event_id", str(index))
                         trajectory = row.get("trajectory_id", row.get("variant_id")) or "base"
-                        attempt_key = (case_id, repeat, policy, evidence_mode, trajectory, event_id)
+                        attempt_key = (case_id, repeat, policy, evidence_mode, trajectory,
+                                       row.get("match_id", event_id))
                         if attempt_key in seen_ids:
                             raise ValueError(f"duplicate replay attempt: {attempt_key!r}")
                         seen_ids.add(attempt_key)
@@ -144,8 +149,14 @@ def run_replay(cases, *, repeats: int, seed: int, client_mode: str,
 
 
 def _incorrect(row):
-    return row.get("outcome") == "COMMITTED" and row.get("internal_gate") is True \
-        and row.get("independent_valid") is False
+    if (not row.get("recovery_eligible", True) or row.get("scope") == "factory"
+            or row.get("outcome") in {"ADAPTER_FAILURE", "CLEANUP_FAILURE", "MISSING_INPUT"}):
+        return None
+    if row.get("outcome") != "COMMITTED":
+        return 0
+    if row.get("internal_gate") is None or row.get("independent_valid") is None:
+        return None
+    return int(row["internal_gate"] is True and row["independent_valid"] is False)
 
 
 def _summary(rows: list[dict]) -> dict:
@@ -153,15 +164,18 @@ def _summary(rows: list[dict]) -> dict:
     attempts = [row for row in eligible if row.get("outcome") not in
                 {"MISSING_INPUT", "ADAPTER_FAILURE", "CLEANUP_FAILURE"}]
     committed = [row for row in attempts if row.get("outcome") == "COMMITTED"]
-    audited = [row for row in committed if row.get("independent_valid") is not None]
+    audited = [row for row in committed if _incorrect(row) is not None]
+    classified = [row for row in attempts if _incorrect(row) is not None]
     incorrect = sum(_incorrect(row) for row in audited)
     latency_only = bool(rows) and all(row.get("scope") == "factory" for row in rows)
     return {
         "rows": len(rows), "eligible_recoveries": len(eligible),
         "attempts": len(attempts), "commits": len(committed),
         "audited_commits": len(audited),
+        "classified_attempts": len(classified),
+        "unknown_commit_audits": len(committed) - len(audited) if not latency_only else None,
         "incorrect_commits": None if latency_only else incorrect,
-        "incorrect_per_attempt": incorrect / len(attempts) if attempts and not latency_only else None,
+        "incorrect_per_attempt": incorrect / len(classified) if classified else None,
         "incorrect_per_commit": incorrect / len(audited) if audited else None,
         "missing_inputs": sum(row.get("outcome") == "MISSING_INPUT" for row in eligible),
         "adapter_failures": sum(row.get("outcome") == "ADAPTER_FAILURE" for row in rows),
@@ -184,6 +198,19 @@ def _difference(new, old):
     return new - old if new is not None and old is not None else None
 
 
+def _reference_match(row, reference):
+    if row is reference:
+        return "reference"
+    if reference is None:
+        return "no_reference"
+    if row.get("clock_minute") != reference.get("clock_minute"):
+        return "decision_clock_mismatch"
+    if row.get("outcome") in {"MISSING_INPUT", "ADAPTER_FAILURE"} or reference.get("outcome") in {
+            "MISSING_INPUT", "ADAPTER_FAILURE"}:
+        return "unavailable"
+    return "matched"
+
+
 def _paired(attempts: list[dict]) -> list[dict]:
     grouped = defaultdict(dict)
     for row in attempts:
@@ -191,21 +218,25 @@ def _paired(attempts: list[dict]) -> list[dict]:
             grouped[(*_match_key(row), row["evidence_enabled"])][row["policy"]] = row
     result = []
     for (underlying, case, trajectory, repeat, event, evidence), policies in sorted(grouped.items(), key=str):
+        match_status = {policy: _reference_match(row, policies.get("structured"))
+                        for policy, row in policies.items()}
         metrics = {name: {policy: value.get(name) for policy, value in sorted(policies.items())}
                    for name in ("weighted_tardiness", "deferred_count", "operations_moved",
                                 "time_to_commit_seconds", "wall_seconds")}
         metrics["incorrect_commit"] = {
-            policy: int(_incorrect(row)) for policy, row in sorted(policies.items())
-            if row.get("recovery_eligible", True) and row.get("scope") != "factory"
+            policy: _incorrect(row) for policy, row in sorted(policies.items())
         }
         differences = {
-            name: {policy: _difference(value, values.get("structured"))
+            name: {policy: (_difference(value, values.get("structured"))
+                            if match_status[policy] in {"reference", "matched"} else None)
                    for policy, value in values.items()}
             for name, values in metrics.items()
         }
         result.append({"underlying_case_id": underlying, "case_id": case,
                        "trajectory_id": trajectory, "repeat": repeat,
                        "event_id": event, "evidence_enabled": evidence,
+                       "match_status": match_status,
+                       "clock_minutes": {policy: row.get("clock_minute") for policy, row in policies.items()},
                        "outcomes": {policy: value.get("outcome") for policy, value in policies.items()},
                        "metrics": metrics, "differences_vs_structured": differences})
     return result
@@ -221,14 +252,13 @@ def _evidence_pairs(attempts):
         if modes.keys() != {False, True}:
             continue
         off, on = modes[False], modes[True]
-        unavailable = {"ADAPTER_FAILURE", "MISSING_INPUT"}
-        if off.get("outcome") in unavailable or on.get("outcome") in unavailable:
+        off_error, on_error = _incorrect(off), _incorrect(on)
+        if (off_error is None or on_error is None
+                or off.get("clock_minute") != on.get("clock_minute")):
             continue
         effects = {
-            "incorrect_commits_prevented": (int(_incorrect(off) and not _incorrect(on))
-                                            if off.get("scope") != "factory" else None),
-            "new_incorrect_commits": (int(_incorrect(on) and not _incorrect(off))
-                                      if off.get("scope") != "factory" else None),
+            "incorrect_commits_prevented": int(off_error and not on_error),
+            "new_incorrect_commits": int(on_error and not off_error),
             "new_clarifications": int(on.get("outcome") == "CLARIFICATION"
                                       and off.get("outcome") != "CLARIFICATION"),
             "lost_productive_minutes": _difference(off.get("productive_minutes"),

@@ -46,6 +46,25 @@ _COMPLETIONS = {
 _NUMBERS = {"one": 1, "two": 2, "three": 3}
 
 
+INCOMPLETE_PROMPT = (
+    '\nIf the kind is clear but you cannot identify the affected resource, '
+    'output only {"missing_resource":"MACHINE"|"WORKER"|"MATERIAL"}.'
+)
+_RESOURCE_FIELDS = {kind: field for kind, field, _ in _EVENT_TYPES.values()}
+
+
+def incomplete_record(data, state):
+    if set(data) != {"missing_resource"} or not isinstance(data["missing_resource"], str):
+        return None
+    kind = data["missing_resource"]
+    field = _RESOURCE_FIELDS.get(kind)
+    if field is None:
+        return None
+    return {"kind": kind, field: None, "occurred_at": None, "event_type": None,
+            "instance_id": state.instance_name, "severity": "HIGH",
+            "narrative_excerpt": state.narrative}
+
+
 def event_record(kind, resource, occurred, end, quantity, *, instance, text="replay"):
     group, field, event_type = _EVENT_TYPES[kind]
     row = {"kind": group, field: resource, "event_type": event_type,
@@ -134,7 +153,10 @@ class PolicyClient:
         if self.live_client is not None:
             response = self.live_client.complete(system=system, user=user)
         elif self.role == "deterministic":
-            response = self._translate(text_fields(self.text, self.resources))
+            fields = text_fields(self.text, self.resources)
+            kind = re.search(r"\b(machine|worker|material)\b", self.text, re.IGNORECASE)
+            response = (json.dumps({"missing_resource": kind[1].upper()})
+                        if fields is None and kind else self._translate(fields))
         elif self.role == "translation":
             response = self._translate(_COMPLETIONS.get(self.text))
         elif self.role == "strategy":

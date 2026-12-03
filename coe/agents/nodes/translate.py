@@ -149,7 +149,7 @@ def _instance_row(session, name):
 
 def run_translate(state: RecoveryState, *, client,
                   max_retries: int | None = None,
-                  record_parser=None, prompt_addendum: str = "") -> RecoveryState:
+                  record_parser=None, incomplete_parser=None, prompt_addendum: str = "") -> RecoveryState:
     settings = get_settings()
     retries = (settings.llm_max_retries if max_retries is None
                else max_retries)
@@ -171,9 +171,14 @@ def run_translate(state: RecoveryState, *, client,
                 continue
             try:
                 data = _extract_json(raw)
-                if "error" in data and len(data) == 1:
+                incomplete = incomplete_parser(data, state) if incomplete_parser is not None else None
+                if incomplete is not None:
+                    record = incomplete
+                    break
+                if len(data) == 1 and ("error" in data or
+                        (record_parser is not None and "missing_resource" in data)):
                     raise RecordValidationError(
-                        f"translator refused: {data['error']}")
+                        f"translator refused: {next(iter(data.values()))}")
                 record = (record_parser(data) if record_parser is not None
                           else parse_disruption_record(data).model_dump())
                 record = validate_record_fields(

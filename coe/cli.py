@@ -292,7 +292,12 @@ def _run_e2e_benchmark(args) -> None:
     if (corpus / "manifest.json").is_file():
         cases = load_cases(corpus, split=args.split)
         adapter = DatabaseReplayAdapter(solve_budget=args.solve_budget or 60)
+        evidence_modes = ((False, True) if args.evidence_check == "both"
+                          else (args.evidence_check == "on",))
     else:
+        if args.evidence_check == "on":
+            raise SystemExit("the evidence experiment requires an authored Phase 5 corpus")
+        evidence_modes = (False,)
         cases = load_fidelity_corpus(corpus)
         adapter = FactoryReplayAdapter(solve_budget=args.solve_budget or 180)
     if args.case_limit is not None:
@@ -300,8 +305,7 @@ def _run_e2e_benchmark(args) -> None:
     output = run_replay(
         cases, repeats=args.repeats, seed=seed, client_mode=args.client_mode,
         output=Path(args.output), adapter=adapter,
-        evidence_modes=((False, True) if args.evidence_check == "both"
-                        else (args.evidence_check == "on",)),
+        evidence_modes=evidence_modes,
     )
     print(output)
 
@@ -589,7 +593,7 @@ def build_parser() -> argparse.ArgumentParser:
     be.add_argument("--client-mode", choices=("scripted", "live"),
                      default="scripted")
     be.add_argument("--evidence-check", choices=("off", "on", "both"),
-                     default="both")
+                     default="both", help="evidence experiment for authored corpora only")
     be.add_argument("--solve-budget", type=_positive_integer, default=None,
                     help="fixed CP-SAT seconds per call (authored 60, factory 180)")
     be.add_argument("--case-limit", type=_positive_integer, default=None,

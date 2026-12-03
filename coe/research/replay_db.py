@@ -5,17 +5,20 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import asdict
 from itertools import product
+from math import prod
 import uuid
 
 from .audit import audit_schedule
 from .cases import ReplayCase, state_at
 from .evidence import EvidenceDecision, check_evidence
 from .replay_policy import (
-    PROMPT_ADDENDUM, PolicyClient, event_record, parse_replay_record, text_fields,
+    INCOMPLETE_PROMPT, PROMPT_ADDENDUM, PolicyClient, event_record, incomplete_record,
+    parse_replay_record, text_fields,
 )
 
 _RESTORATIONS = {"RESTORE", "WORKER_RETURN"}
 _MATERIAL = {"MATERIAL_SHORTAGE", "MATERIAL_RESTOCK"}
+_MAX_TRAJECTORIES = 32
 _DRAFT_FIELDS = {"machine_id", "worker_id", "material_sku", "occurred_at", "event_type",
                  "estimated_downtime", "estimated_absence", "quantity"}
 
@@ -24,6 +27,13 @@ class DatabaseReplayAdapter:
     def __init__(self, *, solve_budget=60, live_client_factory=None):
         self.solve_budget = solve_budget
         self.live_client_factory = live_client_factory
+
+    def validate_cases(self, cases):
+        for case in cases:
+            validated = ReplayCase.model_validate(case)
+            _variant_groups(validated)
+            if validated.events:
+                _validate_job_fields(validated)
 
     def _provider(self, client_mode, policy):
         if client_mode == "live" and policy in {"llm_translation", "full_llm"}:
@@ -38,10 +48,13 @@ class DatabaseReplayAdapter:
     def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled, client_mode="scripted"):
         if isinstance(case, dict):
             case = ReplayCase.model_validate(case)
+        if not case.events:
+            return []
         source_name = f"p5-src-{uuid.uuid4().hex[:12]}"
         source_id = None
         rows = []
         variants = list(_trajectories(case))
+        _validate_job_fields(case)
         try:
             provider = self._provider(client_mode, policy)
             source_id = _materialize(case, source_name)
@@ -85,6 +98,8 @@ class DatabaseReplayAdapter:
               policy, seed, evidence_enabled, provider, next_minute):
         from coe.agents.graph import execute_recovery
         from coe.agents.nodes.manager import run_manager_compile
+        from coe.agents.records import check_narrative_ids, validate_record_fields
+        from coe.db.session import session_scope
 
         minute = meta["clock_minute"]
         if policy == "structured" and event.kind == "defer":
@@ -141,6 +156,19 @@ class DatabaseReplayAdapter:
                 for field, source_id in decision.sources.items():
                     if accepted.get(field) is None:
                         accepted[field] = by_id[source_id][field]
+            try:
+                accepted = parse_replay_record(accepted)
+                with session_scope() as session:
+                    validate_record_fields(accepted, session=session, instance_name=clone)
+                if report is not None:
+                    check_narrative_ids(accepted, narrative=report, valid_ids=resources)
+            except ValueError as exc:
+                prior = decisions[-1] if decisions else None
+                decisions.append(EvidenceDecision(
+                    False, prior.sources if prior else {},
+                    question="Can you confirm the disruption details?",
+                    validation_error=_redact(str(exc), clone)))
+                return False
             event_type = accepted["event_type"]
             if event_type in _MATERIAL and accepted.get("quantity") is None:
                 decisions.append(EvidenceDecision(False, {}, ("quantity",),
@@ -155,6 +183,10 @@ class DatabaseReplayAdapter:
                                             "source_message_id": f"p5-{clone}-{meta['event_id']}"})
 
         previous_version = _last_version(clone)
+        if incumbent is None:
+            active_version, _ = _last_version(clone, active=True)
+            assignments, _ = _version_data(clone, case, active_version)
+            incumbent = _normalize_schedule(case, assignments, (), minute)
         result = execute_recovery(
             clone, trigger="CLI", narrative=report, record=draft,
             source_message_id=(f"p5-{clone}-{meta['event_id']}" if structured else None),
@@ -162,7 +194,9 @@ class DatabaseReplayAdapter:
             policy_options={
                 "translation_client": translator,
                 "translation_options": {"record_parser": parse_replay_record,
-                                        "prompt_addendum": PROMPT_ADDENDUM},
+                                        "prompt_addendum": PROMPT_ADDENDUM + (
+                                            INCOMPLETE_PROMPT if evidence_enabled else ""),
+                                        "incomplete_parser": incomplete_record if evidence_enabled else None},
                 "strategy_enabled": policy == "full_llm", "strategy_client": strategy,
                 "compile": compile_payload, "solve_budget": self.solve_budget,
                 "record_solve": solver_calls.append,
@@ -172,30 +206,37 @@ class DatabaseReplayAdapter:
         timing, wall, recorded = _run_record(result["run_id"])
         status = result["status"]
         outcome = "CLARIFICATION" if recorded.get("evidence_hold") else status
-        validation_error = recorded.get("validation_error") or recorded.get("error")
+        validation_error = (recorded.get("validation_error") or recorded.get("error")
+                            or (decisions[-1].validation_error if decisions else None))
         if status == "TRANSLATION_FAILED" and not recorded.get("evidence_hold") \
                 and validation_error and "translator refused:" in validation_error:
             outcome = "ABSTENTION"
         latest_version = _last_version(clone)
         new_version = latest_version if latest_version[0] != previous_version[0] else None
         committed = new_version is not None and not new_version[1]
-        audit = hindsight = None
-        after = ()
+        audit = hindsight = audit_error = None
+        after = None
         if new_version is not None:
             if committed:
                 outcome = "COMMITTED"
             else:
                 outcome = "VERIFIER_ROLLBACK"
-            persisted, omissions = _version_data(clone, case, new_version[0])
-            after = _normalize_schedule(case, persisted, incumbent, minute)
-            audit_case = case.model_copy(update={
-                "snapshot": case.snapshot.model_copy(update={"assignments": incumbent})})
-            audit = audit_schedule(state_at(audit_case, minute, committed_omissions=omissions), after)
-            hindsight = audit_schedule(state_at(
-                audit_case, minute, truth_through=case.snapshot.horizon,
-                committed_omissions=omissions), after)
-            if committed:
-                incumbent = after
+            prior_incumbent = incumbent
+            try:
+                persisted, omissions = _version_data(clone, case, new_version[0])
+                after = _normalize_schedule(case, persisted, prior_incumbent, minute)
+                if committed:
+                    incumbent = after
+                audit_case = case.model_copy(update={
+                    "snapshot": case.snapshot.model_copy(update={"assignments": prior_incumbent})})
+                audit = audit_schedule(state_at(audit_case, minute, committed_omissions=omissions), after)
+                hindsight = audit_schedule(state_at(
+                    audit_case, minute, truth_through=case.snapshot.horizon,
+                    committed_omissions=omissions), after)
+            except Exception as exc:
+                audit_error = _redact(f"{type(exc).__name__}: {exc}", clone)
+                if committed and incumbent is prior_incumbent:
+                    incumbent = None
 
         disposition = "required" if meta.get("actionable") is False else (
             "unnecessary" if meta.get("actionable") is True else None)
@@ -212,15 +253,17 @@ class DatabaseReplayAdapter:
             "internal_gate_result": state.gate_result,
             "verifier_result": state.verify_result,
             "independent_valid": audit.valid if audit else None,
+            "audit_error": audit_error,
             "independent_violations": [v.model_dump() for v in audit.violations] if audit else [],
             "hindsight_valid": hindsight.valid if hindsight else None,
             "weighted_tardiness": audit.weighted_tardiness if audit else None,
             "deferred_count": len(audit.deferred_operations) if audit else None,
             "deferred_operations": list(audit.deferred_operations) if audit else [],
             "committed_omissions": list(audit.committed_omissions) if audit else [],
-            "persisted_assignments": [row.model_dump() for row in after] if new_version else None,
+            "persisted_assignments": [row.model_dump() for row in after] if after is not None else None,
             "operations_moved": audit.operations_moved if audit else None,
-            "productive_minutes": _productive_minutes(case, incumbent, minute, next_minute),
+            "productive_minutes": (_productive_minutes(case, incumbent, minute, next_minute)
+                                   if incumbent is not None else None),
             "node_timings": timing, "wall_seconds": wall,
             "time_to_commit_seconds": _node_end(timing, "commit_node") if committed else None,
             "hold_latency_seconds": _node_end(timing, "pre_ingest") if outcome == "CLARIFICATION" else None,
@@ -239,11 +282,17 @@ class DatabaseReplayAdapter:
         }, incumbent)
 
 
-def _trajectories(case):
+def _variant_groups(case):
     grouped = defaultdict(list)
     for variant in case.public_case.variants:
         grouped[variant.observation_id].append(variant)
-    for selection in product(*grouped.values()):
+    if prod(map(len, grouped.values())) > _MAX_TRAJECTORIES:
+        raise ValueError(f"{case.case_id} supports at most {_MAX_TRAJECTORIES} trajectories")
+    return grouped.values()
+
+
+def _trajectories(case):
+    for selection in product(*_variant_groups(case)):
         yield {v.observation_id: v for v in selection}
 
 
@@ -253,19 +302,24 @@ def _steps(case, policy, variants):
     observations = defaultdict(list)
     for obs in case.public_case.observations:
         observations[obs.truth_event_id].append(obs)
+    reference_observations = {}
     steps = []
     for event in case.events:
         linked = observations.get(event.event_id, [])
+        match = next((obs for obs in linked if obs.reveal_at == event.announcement),
+                     linked[0] if linked else None)
+        if match is not None:
+            reference_observations[event.event_id] = match.observation_id
         if policy == "structured":
-            steps.append((event.announcement, event.event_id, event, linked[0] if linked else None))
-        elif not linked:
-            steps.append((event.announcement, event.event_id, event, None))
+            steps.append((event.announcement, f"truth:{event.event_id}", event, match))
+        elif match is None:
+            steps.append((event.announcement, f"truth:{event.event_id}", event, None))
     if policy != "structured":
-        seen = set()
         for obs in case.public_case.observations:
             event = truth[obs.truth_event_id]
-            match_id = event.event_id if event.event_id not in seen else obs.observation_id
-            seen.add(event.event_id)
+            match_id = (f"truth:{event.event_id}"
+                        if reference_observations[event.event_id] == obs.observation_id
+                        else f"report:{obs.observation_id}")
             steps.append((obs.reveal_at, match_id, event, obs))
     for minute, match_id, event, obs in sorted(steps, key=lambda item: item[0]):
         variant = variants.get(obs.observation_id) if obs else None
@@ -308,7 +362,10 @@ def _public_sources(obs, text, meta, resources):
     # has the same reveal minute.
     typed = {"source_id": obs.observation_id}
     parsed = text_fields(text, resources)
-    observation_time = obs.start
+    # A restoration attachment may be the interrupted interval, so its
+    # closing minute is the effective event time.
+    observation_time = (obs.end if obs.kind in {"machine_up", "worker_return"} and obs.end is not None
+                        else obs.start)
     if observation_time is None and parsed is not None and parsed[2] is None:
         observation_time = obs.reveal_at
     if obs.kind != "defer":
@@ -427,6 +484,8 @@ def _apply_material(instance_name, record, inventory_losses):
     from coe.db.session import session_scope
 
     sku, quantity, minute = record["material_sku"], record["quantity"], record["occurred_at"]
+    if type(quantity) is not int or quantity <= 0:
+        raise ValueError("replay material events require positive integer quantities")
     if record["event_type"] == "MATERIAL_SHORTAGE":
         inventory_losses.append({"sku": sku, "quantity": -quantity, "available_at": minute})
     else:
@@ -439,6 +498,16 @@ def _apply_material(instance_name, record, inventory_losses):
                                             timestamp=minute, transaction_type="RESTOCK", source="simulate"))
     return {"event_type": record["event_type"], "sku": sku, "quantity": quantity,
             "effective_minute": minute}
+
+
+def _validate_job_fields(case):
+    jobs = {}
+    for operation in case.snapshot.operations:
+        fields = (operation.family, operation.release, operation.due, operation.weight)
+        if jobs.setdefault(operation.job_id, fields) != fields:
+            raise ValueError(
+                f"{case.case_id}/{operation.job_id}: the persisted job requires a shared "
+                "family, release, due date and weight across its operations")
 
 
 def _materialize(case, name):
@@ -586,16 +655,18 @@ def _remove_instances(ids):
         connection.execute(delete(Instance.__table__).where(Instance.id.in_(ids)))
 
 
-def _last_version(instance_name):
+def _last_version(instance_name, *, active=False):
     from coe.db.models.provenance import Instance
     from coe.db.models.schedule import ScheduleVersion
     from coe.db.session import session_scope
 
     with session_scope() as session:
-        return tuple(session.query(ScheduleVersion.id, ScheduleVersion.rolled_back)
-                     .join(Instance, Instance.id == ScheduleVersion.instance_id)
-                     .filter(Instance.name == instance_name)
-                     .order_by(ScheduleVersion.version_number.desc()).first())
+        query = (session.query(ScheduleVersion.id, ScheduleVersion.rolled_back)
+                 .join(Instance, Instance.id == ScheduleVersion.instance_id)
+                 .filter(Instance.name == instance_name))
+        if active:
+            query = query.filter(ScheduleVersion.rolled_back.is_(False))
+        return tuple(query.order_by(ScheduleVersion.version_number.desc()).first())
 
 
 def _version_data(instance_name, case, version_id):

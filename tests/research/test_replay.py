@@ -251,3 +251,122 @@ def test_live_mode_is_explicit_and_marked_in_saved_timings(tmp_path):
     output = run_replay([{"case_id": "c"}], repeats=1, seed=8, client_mode="live",
                         output=tmp_path / "x.json", adapter=ModeRecorder())
     assert output.with_name("latency_by_stage.csv").read_text().startswith("# client_mode=live\n")
+
+
+def test_negative_observed_quantity_cannot_complete_missing_quantity():
+    decision = check_evidence(
+        {"kind": "MATERIAL", "material_sku": "RESIN", "occurred_at": 5, "quantity": None},
+        [{"material_sku": "RESIN", "occurred_at": 5, "quantity": -2}],
+    )
+    assert decision.accepted is False
+    assert decision.invalid_fields == ("quantity",)
+    assert decision.question == "What quantity was lost or restocked?"
+
+
+def test_clock_mismatch_and_unknown_audit_do_not_become_paired_zeroes():
+    from coe.research.replay import _evidence_pairs, _paired
+
+    base = {"underlying_case_id": "c", "case_id": "c", "repeat": 0,
+            "trajectory_id": "base", "match_id": "truth:e", "internal_gate": True,
+            "outcome": "COMMITTED"}
+    control = {**base, "policy": "structured", "clock_minute": 0,
+               "evidence_enabled": False, "independent_valid": True}
+    delayed = {**base, "policy": "llm_translation", "clock_minute": 1,
+               "evidence_enabled": False, "independent_valid": None}
+    clarification = {**delayed, "outcome": "CLARIFICATION", "evidence_enabled": True}
+    pair, = _paired([control, delayed])
+    assert pair["match_status"]["llm_translation"] == "decision_clock_mismatch"
+    assert pair["metrics"]["incorrect_commit"]["llm_translation"] is None
+    assert pair["differences_vs_structured"]["incorrect_commit"]["llm_translation"] is None
+    assert _evidence_pairs([delayed, clarification]) == []
+
+
+def test_trajectory_bound_rejects_before_materializing(tmp_path):
+    from pathlib import Path
+
+    import pytest
+
+    from coe.research.cases import Observation, Variant, load_cases
+    from coe.research.replay import run_replay
+
+    case = load_cases(Path("data/corpus/phase5-v1"), split="development")[0]
+    obs, = case.public_case.observations
+    variant, = case.public_case.variants
+    observations = tuple(Observation.model_validate({**obs.model_dump(), "observation_id": f"obs-{i}"})
+                         for i in range(10))
+    variants = tuple(Variant.model_validate({**variant.model_dump(), "observation_id": item.observation_id,
+                                             "variant_id": f"{item.observation_id}-{j}"})
+                     for item in observations for j in range(2))
+    public = case.public_case.model_copy(update={"observations": observations, "variants": variants})
+    case = case.model_copy(update={"public_case": public})
+    with pytest.raises(ValueError, match="at most 32 trajectories"):
+        run_replay((case,), repeats=1, seed=9, client_mode="scripted", output=tmp_path / "replay.json")
+
+
+def test_repeat_reports_have_disjoint_keys_and_match_reference_clock():
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import _steps
+
+    case = load_cases(Path("data/corpus/phase5-v1"), split="development")[0]
+    event, = case.events
+    obs, = case.public_case.observations
+    # Give the extra report the same raw ID as the independent truth event.
+    early = obs.model_copy(update={"observation_id": event.event_id, "reveal_at": 0})
+    matched = obs.model_copy(update={"reveal_at": 1})
+    public = case.public_case.model_copy(update={"observations": (early, matched)})
+    truth = event.model_copy(update={"known_at": 1})
+    case = case.model_copy(update={"public_case": public, "events": (truth,)})
+    reference, = _steps(case, "structured", {})
+    extra, matched = _steps(case, "llm_translation", {})
+    assert extra[0]["match_id"] == f"report:{event.event_id}"
+    assert matched[0]["match_id"] == reference[0]["match_id"] == f"truth:{event.event_id}"
+    assert matched[0]["clock_minute"] == reference[0]["clock_minute"] == 1
+
+
+def test_factory_cli_default_uses_latency_only_protocol(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import pytest
+
+    from coe.cli import _run_e2e_benchmark, build_parser
+    from coe.research import replay, replay_factory
+
+    constructor_args = []
+    results = []
+    monkeypatch.setattr(replay_factory, "FactoryReplayAdapter",
+                        lambda **options: constructor_args.append(options))
+    monkeypatch.setattr(replay, "run_replay", lambda cases, **options: results.append((cases, options)))
+    args = build_parser().parse_args(["benchmark", "e2e", "--corpus",
+                                     "data/corpus/fidelity-seed42", "--case-limit", "1",
+                                     "--output", str(tmp_path / "replay.json")])
+    _run_e2e_benchmark(args)
+    cases, options = results[0]
+    assert len(cases) == 1 and options["evidence_modes"] == (False,)
+    assert options["output"] == Path(tmp_path / "replay.json")
+    assert len(constructor_args) == 1
+    args.evidence_check = "on"
+    with pytest.raises(SystemExit, match="requires an authored"):
+        _run_e2e_benchmark(args)
+
+
+def test_replay_preflight_preserves_both_corpus_splits_and_rejects_job_field_drift():
+    from pathlib import Path
+
+    import pytest
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    corpus = Path("data/corpus/phase5-v1")
+    development = load_cases(corpus, split="development")
+    evaluation = load_cases(corpus, split="evaluation")
+    adapter = DatabaseReplayAdapter()
+    adapter.validate_cases((*development, *evaluation))
+
+    inert = next(case for case in development if case.case_id == "smoke-precedence")
+    outage = next(case.events[0] for case in development if case.case_id == "smoke-m3-m2")
+    active = inert.model_copy(update={"events": (outage,)})
+    with pytest.raises(ValueError, match="requires a shared family"):
+        adapter.validate_cases((active,))

@@ -5,7 +5,6 @@ import re
 import uuid
 from pathlib import Path
 
-from .evidence import check_evidence
 from .replay_db import DatabaseReplayAdapter, _cleanup, _fork, _node_end, _redact, _run_record
 from .replay_policy import PolicyClient
 
@@ -17,6 +16,11 @@ _RESOURCE = {"MACHINE": ("machine_id", "machines"),
 def load_fidelity_corpus(directory: Path):
     rows = tuple(json.loads(line) for line in (directory / "corpus.jsonl").read_text().splitlines()
                  if line.strip())
+    _validate_fidelity_cases(rows)
+    return rows
+
+
+def _validate_fidelity_cases(rows):
     if not rows or len({row["case_id"] for row in rows}) != len(rows):
         raise ValueError("fidelity corpus requires nonempty, unique case IDs")
     for row in rows:
@@ -24,11 +28,12 @@ def load_fidelity_corpus(directory: Path):
         field, _ = _RESOURCE[truth["kind"]]
         if not row["narrative"] or not truth[field] or type(truth["occurred_at"]) is not int:
             raise ValueError(f"invalid fidelity case: {row['case_id']}")
-    return rows
 
 
 class FactoryReplayAdapter(DatabaseReplayAdapter):
     """Run the production recovery graph against a source with a saved baseline."""
+
+    supports_evidence = False
 
     def __init__(self, *, source="factory_demo_01", solve_budget=180, live_client_factory=None):
         from coe.agents.nodes.translate import _fetch_valid_ids
@@ -51,10 +56,15 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
             self.resources = _fetch_valid_ids(session, inst.id)
             self.operation_count = session.query(Operation).filter_by(instance_id=inst.id).count()
 
+    def validate_cases(self, cases):
+        _validate_fidelity_cases(cases)
+
     def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled, client_mode="scripted"):
         from coe.agents.graph import execute_recovery
         from coe.agents.nodes.manager import run_manager_compile
 
+        if evidence_enabled:
+            raise ValueError("the evidence experiment requires an authored Phase 5 corpus")
         truth = dict(case["ground_truth"])
         field, category = _RESOURCE[truth["kind"]]
         native_resource = _native_id(truth[field], self.resources[category])
@@ -88,23 +98,12 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
             settings = {"time_limit_seconds": self.solve_budget, "random_seed": seed,
                         "num_search_workers": 1}
             solver_calls = []
-            decisions = []
-
-            def before_ingest(state):
-                if structured:
-                    evidence = [{"source_id": f"structured:{case['case_id']}", **record}]
-                else:
-                    evidence = [{"source_id": f"report:{case['case_id']}",
-                                 field: _report_id(report, self.resources[category])}]
-                decision = check_evidence(state.disruption_record, evidence)
-                decisions.append(decision)
-                return decision
 
             result = execute_recovery(
                 clone, trigger="CLI", record=record if structured else None,
                 source_message_id=f"p5-{clone}" if structured else None,
                 narrative=None if structured else report, reference_clock=minute,
-                client=explain, pre_ingest=before_ingest if evidence_enabled else None,
+                client=explain,
                 policy_options={"translation_client": translator, "strategy_client": strategy,
                                 "strategy_enabled": policy == "full_llm",
                                 "compile": lambda state: run_manager_compile(state, solver_options=settings),
@@ -112,9 +111,7 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
             state = result["state"]
             status = result["status"]
             timing, wall, recorded = _run_record(result["run_id"])
-            outcome = "CLARIFICATION" if recorded.get("evidence_hold") else status
-            if outcome == "TRANSLATION_FAILED":
-                outcome = "ABSTENTION"
+            outcome = "ABSTENTION" if status == "TRANSLATION_FAILED" else status
             translated = dict(state.disruption_record or {})
             translated.pop("instance_id", None)
             responses = translator.responses + strategy.responses + explain.responses
@@ -125,8 +122,6 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
                 "validation_error": _redact(recorded.get("validation_error") or recorded.get("error"), clone),
                 "node_timings": timing, "wall_seconds": wall, "committed": status == "COMMITTED",
                 "time_to_commit_seconds": _node_end(timing, "commit_node") if status == "COMMITTED" else None,
-                "hold_latency_seconds": _node_end(timing, "pre_ingest") if outcome == "CLARIFICATION" else None,
-                "evidence": vars(decisions[-1]) if decisions else None,
                 "solver_configuration": settings, "solver_call_settings": solver_calls,
                 "solver_calls": len(solver_calls), "solver_status": (state.solution or {}).get("status"),
                 "llm_calls": sum(row["role"] != "deterministic" for row in responses),

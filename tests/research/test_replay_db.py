@@ -258,3 +258,93 @@ def test_restoration_respects_conflicting_same_report_evidence(clean_db, evidenc
         assert restored["outcome"] == "RESTORATION_APPLIED"
         assert restored["physical_events"][0]["resource_id"] == "M1"
         assert restored["physical_events"][0]["windows_closed"] == 1
+
+
+@pytest.mark.parametrize("evidence_enabled", [False, True])
+def test_deterministic_incomplete_identity_reaches_targeted_evidence(clean_db, evidence_enabled):
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-ambiguity-restoration")
+    incomplete, *_ = DatabaseReplayAdapter().run_trajectory(
+        case, policy="deterministic_text", repeat=0, seed=17, evidence_enabled=evidence_enabled)
+    assert incomplete["physical_events"] == []
+    assert incomplete["solver_calls"] == 0
+    if evidence_enabled:
+        assert incomplete["outcome"] == "CLARIFICATION"
+        assert incomplete["translated"]["machine_id"] is None
+        assert incomplete["evidence"]["question"] == "Which machine is affected?"
+        assert incomplete["hold_latency_seconds"] is not None
+    else:
+        assert incomplete["outcome"] == "ABSTENTION"
+
+
+def test_invalid_observed_material_delta_cannot_change_inventory(clean_db):
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-material-loss")
+    loss, receipt = case.public_case.observations
+    loss_variant, receipt_variant = case.public_case.variants
+    report = "RESIN was discarded at minute 3"
+    public = case.public_case.model_copy(update={
+        "observations": (loss.model_copy(update={"quantity": -2, "text": report}), receipt),
+        "variants": (loss_variant.model_copy(update={"text": report}), receipt_variant),
+    })
+    case = case.model_copy(update={"public_case": public})
+    held, next_step = DatabaseReplayAdapter().run_trajectory(
+        case, policy="deterministic_text", repeat=0, seed=17, evidence_enabled=True)
+    assert held["outcome"] == "CLARIFICATION"
+    assert held["evidence"]["invalid_fields"] == ("quantity",)
+    assert held["physical_events"] == []
+    assert all(row["capacity"] <= 3 for row in next_step["compiled_inventory"]["materials"])
+
+
+def test_unmodified_worker_return_uses_end_of_attached_absence(clean_db):
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-small-restock")
+    rows = DatabaseReplayAdapter().run_trajectory(case, policy="llm_translation", repeat=0, seed=17,
+                                                  evidence_enabled=True)
+    worker_return = next(row for row in rows if row["event_id"] == "eval-small-restock-o2")
+    assert worker_return["outcome"] == "RESTORATION_APPLIED", rows
+    assert worker_return["physical_events"][0]["effective_minute"] == 18
+    assert worker_return["evidence"]["sources"]["occurred_at"] == "eval-small-restock-o2"
+
+
+def test_audit_failure_preserves_commit_and_next_incumbent(clean_db, monkeypatch):
+    from pathlib import Path
+
+    from coe.research import replay_db
+    from coe.research.cases import load_cases
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-small-restock")
+    original = replay_db.audit_schedule
+    audit_incumbents = []
+
+    def audit(state, assignments):
+        audit_incumbents.append(state.snapshot.assignments)
+        if len(audit_incumbents) == 1:
+            raise RuntimeError("audit unavailable")
+        return original(state, assignments)
+
+    monkeypatch.setattr(replay_db, "audit_schedule", audit)
+    first, *later = replay_db.DatabaseReplayAdapter().run_trajectory(
+        case, policy="structured", repeat=0, seed=17, evidence_enabled=False)
+    assert first["outcome"] == "COMMITTED"
+    assert first["committed"] is True
+    assert first["independent_valid"] is None
+    assert first["audit_error"] == "RuntimeError: audit unavailable"
+    assert any(row["outcome"] == "COMMITTED" for row in later)
+    assert [row.model_dump() for row in audit_incumbents[1]] == first["persisted_assignments"]
