@@ -16,6 +16,7 @@ from pydantic import BeforeValidator, Field, StrictInt, model_validator
 from .audit import audit_schedule
 from .cases import Assignment, ResourceState, Split, StrictModel, Window
 from .clarification import ClarificationCase, latest_reply, solve_at
+from .provenance import measurement_environment
 
 POLICIES = (
     "top_interpretation", "immediate_question_hold", "robust_schedule",
@@ -374,7 +375,8 @@ def _score(spec: ClarificationCase, truth: Adjudication, assignments, clarificat
     }
 
 
-def run_clarification_study(cases: Iterable[StudyCase | dict], *, seed: int, output: Path) -> Path:
+def run_clarification_study(cases: Iterable[StudyCase | dict], *, seed: int, output: Path,
+                            provenance: dict | None = None) -> Path:
     """Run paired authored draws and save stable outcomes separately from timings."""
     parsed = tuple(case if isinstance(case, StudyCase) else StudyCase.model_validate(case)
                    for case in cases)
@@ -414,6 +416,7 @@ def run_clarification_study(cases: Iterable[StudyCase | dict], *, seed: int, out
     target = output / "clarification_study.json"
     target.write_text(json.dumps({
         "schema_version": "clarification-study-v1", "seed": seed, "input_sha256": input_hash,
-        "rows": rows, "timings": timings,
+        "rows": rows, "timings": timings, "provenance": provenance,
+        "environment": measurement_environment("ortools", "pydantic"),
     }, indent=2, sort_keys=True) + "\n")
     return target

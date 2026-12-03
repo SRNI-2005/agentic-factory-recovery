@@ -244,6 +244,8 @@ def test_directory_provenance_uses_validated_cases_digest(tmp_path, monkeypatch)
         "cases_sha256": hashlib.sha256((CORPUS / "cases.jsonl").read_bytes()).hexdigest(),
     }
     assert len(provenance["revision"]) == 40
+    assert provenance["corpus_path"] == str(CORPUS)
+    assert report["environment"]["timestamp_utc"]
 
 
 def test_versioned_aer_fixture_carries_the_exact_snapshot_and_proven_absolute_gap(tmp_path, monkeypatch):

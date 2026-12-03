@@ -254,6 +254,13 @@ def _run_explain(args, client=None) -> None:
     print(prose)
 
 
+def _corpus_provenance(corpus: Path, filename: str) -> dict:
+    import hashlib
+
+    return {"corpus_path": str(corpus),
+            "cases_sha256": hashlib.sha256((corpus / filename).read_bytes()).hexdigest()}
+
+
 def _run_benchmark(args, client=None) -> None:
     from coe.config import get_settings
 
@@ -262,11 +269,21 @@ def _run_benchmark(args, client=None) -> None:
 
         client = make_llm_client()
     from coe.agents.benchmark import run_fidelity, write_report
+    from coe.research.provenance import measurement_environment
 
     s = get_settings()
     seed = args.seed if args.seed is not None else s.default_seed
-    report = run_fidelity(Path(args.corpus), client=client,
+    corpus = Path(args.corpus)
+    provenance = _corpus_provenance(corpus, "corpus.jsonl")
+    report = run_fidelity(corpus, client=client,
                           solve_budget_seconds=s.solver_time_limit_seconds)
+    report["provenance"] = provenance
+    report["environment"] = measurement_environment("ortools", "langgraph", "sqlalchemy",
+                                                     "langchain-openai", "langchain-google-genai")
+    report["settings"] = {"seed": seed, "solve_budget_seconds": s.solver_time_limit_seconds,
+                          "llm_provider": s.llm_provider, "llm_model": s.llm_model,
+                          "llm_temperature": s.llm_temperature,
+                          "translation_accuracy": s.benchmark_translation_accuracy}
     write_report(report, Path("benchmark_report.json"))
     agg = report["translation"]["aggregate"]
     print(f"fidelity seed={seed} "
@@ -289,9 +306,11 @@ def _run_e2e_benchmark(args) -> None:
     corpus = Path(args.corpus)
     if args.client_mode == "live":
         require_llm_config(settings)
-    if (corpus / "manifest.json").is_file():
+    authored = (corpus / "manifest.json").is_file()
+    solve_budget = args.solve_budget or (60 if authored else 180)
+    if authored:
         cases = load_cases(corpus, split=args.split)
-        adapter = DatabaseReplayAdapter(solve_budget=args.solve_budget or 60)
+        adapter = DatabaseReplayAdapter(solve_budget=solve_budget)
         evidence_modes = ((False, True) if args.evidence_check == "both"
                           else (args.evidence_check == "on",))
     else:
@@ -299,13 +318,19 @@ def _run_e2e_benchmark(args) -> None:
             raise SystemExit("the evidence experiment requires an authored Phase 5 corpus")
         evidence_modes = (False,)
         cases = load_fidelity_corpus(corpus)
-        adapter = FactoryReplayAdapter(solve_budget=args.solve_budget or 180)
+        adapter = FactoryReplayAdapter(solve_budget=solve_budget)
     if args.case_limit is not None:
         cases = cases[:args.case_limit]
+    provenance = _corpus_provenance(corpus, "cases.jsonl" if authored else "corpus.jsonl")
+    provenance.update(split=args.split if authored else None, case_limit=args.case_limit,
+                      solve_budget_seconds=solve_budget)
+    if args.client_mode == "live":
+        provenance.update(llm_provider=settings.llm_provider, llm_model=settings.llm_model,
+                          llm_temperature=settings.llm_temperature)
     output = run_replay(
         cases, repeats=args.repeats, seed=seed, client_mode=args.client_mode,
         output=Path(args.output), adapter=adapter,
-        evidence_modes=evidence_modes,
+        evidence_modes=evidence_modes, provenance=provenance,
     )
     print(output)
 
@@ -316,12 +341,15 @@ def _run_clarification_benchmark(args) -> None:
         load_study_cases, run_clarification_study,
     )
 
-    cases = load_study_cases(Path(args.corpus))
+    corpus = Path(args.corpus)
+    cases = load_study_cases(corpus)
     split_cases = tuple(case for case in cases if case.split == args.split)
     if not split_cases:
         raise SystemExit(f"no clarification cases in split '{args.split}'")
+    provenance = _corpus_provenance(corpus, "cases.jsonl")
+    provenance["split"] = args.split
     output = run_clarification_study(
-        split_cases, seed=args.seed, output=Path(args.out),
+        split_cases, seed=args.seed, output=Path(args.out), provenance=provenance,
     )
     print(output)
 
@@ -335,7 +363,8 @@ def _run_publish(args) -> None:
                      fidelity=Path(args.fidelity), quantum=Path(args.quantum),
                      output=Path(output),
                      clarification=Path(args.clarification) if args.clarification else None,
-                     repair=Path(args.repair) if args.repair else None)
+                     repair=Path(args.repair) if args.repair else None,
+                     provenance=Path(args.provenance) if args.provenance else None)
     print(result)
 
 
@@ -647,6 +676,8 @@ def build_parser() -> argparse.ArgumentParser:
     bp.add_argument("--quantum", required=True, help="saved Phase 4 quantum_benchmark.json")
     bp.add_argument("--clarification", default=None)
     bp.add_argument("--repair", default=None)
+    bp.add_argument("--provenance", default=None,
+                    help="JSON map of saved artifact SHA-256 to verified legacy producer metadata")
     bp.add_argument("--out", default=None)
 
     quantum = sub.add_parser("quantum", help="local quantum research benchmark")

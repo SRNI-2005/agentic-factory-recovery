@@ -520,7 +520,7 @@ uv run python -m coe.cli recover --instance I --narrative-file FILE
 uv run python -m coe.cli explain --instance I
 uv run python -m coe.cli benchmark fidelity --corpus data/corpus/fidelity-seed42 --seed 42
 uv run python -m coe.cli benchmark e2e --corpus data/corpus/phase5-v1 --repeats 10 --seed 42 --client-mode scripted --output recovery_replay.json
-uv run python -m coe.cli benchmark clarification --corpus data/corpus/phase5-clarification-v1 --seed 42 --out clarification_study.json
+uv run python -m coe.cli benchmark clarification --corpus data/corpus/clarification-v1 --split evaluation --seed 42 --out .
 uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmark --fixture tests/fixtures/quantum/micro_instance.json --out quantum_benchmark.json
 uv run python -m coe.cli benchmark publish --replay recovery_replay.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
 
@@ -589,6 +589,7 @@ Phase 3 reports can be reused without repeating those calls. Set
 
 ```bash
 docker compose up -d
+uv run python -m coe.cli db migrate
 uv run python -m coe.cli import mk01
 uv run python -m coe.cli scenario build --name factory_demo_01 --seed 42
 uv run python -m coe.cli solve baseline --instance factory_demo_01
@@ -598,11 +599,28 @@ uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmar
 uv run python -m coe.cli benchmark publish --replay recovery_replay.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
 ```
 
+Run the optional studies when their evidence is needed.
+
+```bash
+uv run python -m coe.cli benchmark clarification --corpus data/corpus/clarification-v1 --split evaluation --seed 42 --out .
+uv run --locked --python 3.14 --group quantum python -m coe.cli quantum repair-benchmark --corpus tests/fixtures/research/repair_study_v1.json --seed 42 --out repair_study.json
+```
+
 Pass `--replay` more than once to retain separate replay scopes in one bundle.
-Add `--clarification clarification_study.json` and/or
-`--repair repair_study.json` to include their saved research tables. All inputs
-are validated before publication files are replaced. Repeating publication
-with identical saved inputs produces identical table and manifest bytes.
+Add `--clarification clarification_study.json` or `--repair repair_study.json`
+to include the corresponding saved tables. Publication validates and renders
+the full bundle before replacing files. A subsequent publish removes obsolete
+study tables and retains other destination files.
+
+The manifest records source SHA-256 hashes, measurement environments, and
+regeneration commands for artifacts with recorded producer inputs. For legacy
+reports, `--provenance FILE` accepts a JSON object keyed by the saved report's
+SHA-256. Each value can supply verified producer fields such as `corpus_path`,
+`split`, `case_limit`, `solve_budget_seconds`, and `evidence_note`. Fields
+recorded by the producer take precedence. Missing legacy source timestamps
+appear as null, and `regeneration_provenance_missing` identifies reports whose
+producer command could not be recovered. The manifest's `saved_input_command`
+republishes the whole bundle using the same saved artifacts.
 
 ```bash
 # Full suite (incl. slow pins, ~10 min)

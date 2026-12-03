@@ -346,6 +346,10 @@ def test_factory_cli_default_uses_latency_only_protocol(tmp_path, monkeypatch):
     assert len(cases) == 1 and options["evidence_modes"] == (False,)
     assert options["output"] == Path(tmp_path / "replay.json")
     assert len(constructor_args) == 1
+    assert options["provenance"]["corpus_path"] == "data/corpus/fidelity-seed42"
+    assert options["provenance"]["solve_budget_seconds"] == 180
+    assert options["provenance"]["case_limit"] == 1
+    assert len(options["provenance"]["cases_sha256"]) == 64
     args.evidence_check = "on"
     with pytest.raises(SystemExit, match="requires an authored"):
         _run_e2e_benchmark(args)

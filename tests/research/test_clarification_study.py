@@ -249,6 +249,7 @@ def test_same_reveals_are_paired_and_repeated_runs_have_stable_rows(tmp_path):
     case["new_event"] = {"at": 14, "unavailable_machines": {"M4": [[14, 18]]}}
     first = _run(tmp_path / "a", case)
     second = _run(tmp_path / "b", case)
+    assert first["environment"]["timestamp_utc"]
     assert first["rows"] == second["rows"]
     assert first["input_sha256"] == second["input_sha256"]
     for delay in (1, 3):

@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,7 @@ def test_publish_is_stable_and_preserves_unmeasured_and_zero_feasible(tmp_path):
     src = inputs(tmp_path)
     out1, out2 = tmp_path / "one", tmp_path / "two"
     publish(replay=src["replay"], fidelity=src["fidelity"], quantum=src["quantum"], output=out1)
+    os.utime(src["replay"], (0, 0))
     publish(replay=src["replay"], fidelity=src["fidelity"], quantum=src["quantum"], output=out2)
     files1 = {p.name: p.read_bytes() for p in out1.iterdir()}
     files2 = {p.name: p.read_bytes() for p in out2.iterdir()}
@@ -89,8 +91,18 @@ def test_optional_studies_add_only_their_tables(tmp_path):
     src = inputs(tmp_path)
     clarification = tmp_path / "clarification.json"
     repair = tmp_path / "repair.json"
-    clarification.write_text(json.dumps({"rows": [{"case_id": "c", "policy": "hold"}]}))
-    repair.write_text(json.dumps({"results": [{"case_id": "r", "method": "cp-sat"}]}))
+    c = {"case_id": "c", "policy": "hold", "reply_draw": 0}
+    clarification.write_text(json.dumps({"schema_version": "clarification-study-v1",
+                                        "rows": [{**c, "decisions": ["hold"]}],
+                                        "timings": [{**c, "solve_seconds": 0.2}]}))
+    r = {"case_id": "r", "policy": "direct_impact", "ceiling": 32}
+    repair.write_text(json.dumps({
+        "schema_version": 1,
+        "results": [{**r, "method": "restricted_cp_sat", "seed": None, "depth": None,
+                     "status": "OPTIMAL", "allowed_placements": [{"machine_id": "M1"}]}],
+        "timings": [{**r, "kind": "restricted_reference", "solve_seconds": 0.3,
+                     "validation_seconds": 0.1},
+                    {**r, "kind": "qubo_encoding", "preparation_seconds": 0.4}]}))
     output = tmp_path / "publication"
     publish(replay=src["replay"], fidelity=src["fidelity"], quantum=src["quantum"], output=output,
             clarification=clarification, repair=repair)
@@ -98,3 +110,118 @@ def test_optional_studies_add_only_their_tables(tmp_path):
         "solver_comparison.csv", "fidelity_metrics.csv", "latency_by_stage.csv",
         "interpretation_recovery.csv", "clarification_deadlines.csv",
         "quantum_repair_comparison.csv", "manifest.json"}
+    with (output / "clarification_deadlines.csv").open() as stream:
+        result, = csv.DictReader(stream)
+    assert result["solve_seconds"] == "0.2"
+    assert json.loads(result["decisions"]) == ["hold"]
+    with (output / "quantum_repair_comparison.csv").open() as stream:
+        rows = {row["record_type"]: row for row in csv.DictReader(stream)}
+    assert rows["result"]["validation_seconds"] == "0.1"
+    assert rows["shared_timing"]["preparation_seconds"] == "0.4"
+
+    unrelated = output / "notes.txt"
+    unrelated.write_text("keep")
+    publish(**src, output=output)
+    assert unrelated.read_text() == "keep"
+    assert not (output / "clarification_deadlines.csv").exists()
+    assert not (output / "quantum_repair_comparison.csv").exists()
+
+
+
+def test_invalid_provenance_keeps_existing_bundle(tmp_path):
+    src = inputs(tmp_path)
+    output = tmp_path / "publication"
+    output.mkdir()
+    manifest = output / "manifest.json"
+    manifest.write_text("previous")
+    fidelity = json.loads(src["fidelity"].read_text())
+    fidelity["environment"] = "invalid"
+    src["fidelity"].write_text(json.dumps(fidelity))
+    with pytest.raises(ValueError, match="fidelity.json"):
+        publish(**src, output=output)
+    assert manifest.read_text() == "previous"
+    assert set(output.iterdir()) == {manifest}
+
+
+@pytest.mark.parametrize("missing", ["max_p", "shared_build_calibration_seconds", "decoded_tardiness"])
+def test_rejects_incomplete_comparison(tmp_path, missing):
+    src = inputs(tmp_path)
+    quantum = json.loads(src["quantum"].read_text())
+    for section in (quantum["results"]["settings"], quantum["timings"], quantum["results"]["depths"][0]):
+        section.pop(missing, None)
+    src["quantum"].write_text(json.dumps(quantum))
+    output = tmp_path / "publication"
+    with pytest.raises(ValueError, match="quantum.json"):
+        publish(**src, output=output)
+    assert not output.exists()
+
+
+def test_replay_latency_and_study_keep_saved_boundaries(tmp_path):
+    src = inputs(tmp_path)
+    replay = json.loads(src["replay"].read_text())
+    replay["settings"]["client_mode"] = "live"
+    row = replay["attempts"][0]
+    row.update(attempt_id="one", trajectory_id="variant", repeat=0, match_id="pair",
+               event_id="down", deferred_count=2, operations_moved=3)
+    row["node_timings"].append({"node": "solve_node", "started_at": 1, "ended_at": 2})
+    replay["attempts"].append({**row, "attempt_id": "two", "event_id": "restore",
+                               "recovery_eligible": False})
+    pair = {"underlying_case_id": "underlying-a", "case_id": "case-a", "trajectory_id": "variant",
+            "repeat": 0, "event_id": "pair"}
+    replay["paired"] = [{**pair, "evidence_enabled": False,
+                         "match_status": {"structured": "reference"},
+                         "differences_vs_structured": {"weighted_tardiness": {"structured": 0}}}]
+    replay["evidence_pairs"] = [{**pair, "policy": "structured",
+                                 "differences": {"lost_productive_minutes": {"structured": 0}}}]
+    replay["paired_by_case"] = [{"metric": "weighted_tardiness", "case_means": {"a": 1}}]
+    src["replay"].write_text(json.dumps(replay))
+    output = publish(**src, output=tmp_path / "publication")
+    with (output / "latency_by_stage.csv").open() as stream:
+        assert stream.readline().strip() == "# client_mode=live"
+        latency = list(csv.DictReader(stream))
+    all_events = [item for item in latency if item["aggregation"] == "all_events"]
+    assert {item["stage"]: item["runs"] for item in all_events} == {"instance": "1", "solve_node": "1"}
+    node = next(item for item in all_events if item["stage"] == "solve_node")
+    assert node["visits"] == "2"
+    assert float(node["run_stage_median_seconds"]) == 1.2
+    with (output / "interpretation_recovery.csv").open() as stream:
+        result = next(item for item in csv.DictReader(stream) if item["attempt_id"] == "one")
+    assert result["match_id"] == "pair" and result["operations_moved"] == "3"
+    assert result["paired_match_status"] == "reference"
+    assert json.loads(result["paired_differences_vs_structured"]) == {"weighted_tardiness": 0}
+    assert json.loads(result["evidence_pair_differences"]) == {"lost_productive_minutes": 0}
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["inputs"]["replays"][0]["paired_by_case"] == replay["paired_by_case"]
+    assert manifest["inputs"]["replays"][0]["source_timestamp"] is None
+    assert manifest["inputs"]["quantum"]["environment"]["packages"] == {"ortools": "test"}
+
+
+def test_regeneration_uses_saved_controls_and_hash_bound_provenance(tmp_path):
+    src = inputs(tmp_path)
+    replay = json.loads(src["replay"].read_text())
+    replay["settings"].update(client_mode="scripted", repeats=2, evidence_modes=[True])
+    replay["attempts"][0]["solver_configuration"] = {"time_limit_seconds": 10}
+    src["replay"].write_text(json.dumps(replay))
+    quantum = json.loads(src["quantum"].read_text())
+    quantum["results"]["settings"].update(shots=80, seed=11, seconds=7, max_iter=5, ceiling=20)
+    quantum["environment"]["fixture_path"] = str(FIXTURE)
+    src["quantum"].write_text(json.dumps(quantum))
+    sidecar = tmp_path / "provenance.json"
+    sidecar.write_text(json.dumps({hashlib.sha256(src["replay"].read_bytes()).hexdigest(): {
+        "corpus_path": "a path with spaces", "split": "development", "case_limit": 1,
+        "evidence_note": "Pre-prompt snapshot.",
+    }}))
+    output = publish(**src, provenance=sidecar, output=tmp_path / "publication")
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert any("--corpus 'a path with spaces'" in command and "--evidence-check on" in command
+               and "--solve-budget 10" in command and "--case-limit 1" in command
+               and "--split development" in command for command in manifest["commands"])
+    assert any("QUANTUM_SEED=11" in command and "QUANTUM_MAX_P=2" in command
+               for command in manifest["commands"])
+    assert manifest["evidence_notes"][-1] == "Pre-prompt snapshot."
+
+    src["replay"].write_text(json.dumps(replay, indent=2))
+    publish(**src, provenance=sidecar, output=output)
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["regeneration_provenance_missing"] == ["replay 1"]
+    assert "Pre-prompt snapshot." not in manifest["evidence_notes"]

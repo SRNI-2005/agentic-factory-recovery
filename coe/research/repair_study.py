@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.metadata
 import json
-import platform
 import random
 import subprocess
 import time
@@ -14,6 +12,7 @@ from pathlib import Path
 
 from .audit import audit_schedule
 from .cases import Event, ResourceState, Window, load_cases, state_at
+from .provenance import measurement_environment
 from .repair import build_neighborhood, decode_candidate, encode_qubo, solve_exact
 
 POLICIES = ("direct_impact", "dependency_aware")
@@ -252,7 +251,7 @@ def _case_identity(case, state, event):
 
 
 def run_repair_study(cases, *, ceilings: tuple[int, ...], seeds: tuple[int, ...], output: Path,
-                     corpus_identity=None) -> Path:
+                     corpus_identity=None, corpus_path: Path | None = None) -> Path:
     if not ceilings or any(type(x) is not int or x < 1 for x in ceilings) or len(set(ceilings)) != len(ceilings):
         raise ValueError("ceilings must be unique positive integers")
     if not seeds or any(type(x) is not int or x < 0 for x in seeds) or len(set(seeds)) != len(seeds):
@@ -317,14 +316,8 @@ def run_repair_study(cases, *, ceilings: tuple[int, ...], seeds: tuple[int, ...]
                 rows.append(_reference_result(domain, restricted, method="restricted_cp_sat"))
                 rows.extend(_sampling_rows(neighborhood, restricted, domain, seeds=seeds, timings=timings, key=key))
 
-    versions = {}
-    for name in ("qiskit", "qiskit-aer", "qiskit-algorithms", "ortools"):
-        try:
-            versions[name] = importlib.metadata.version(name)
-        except importlib.metadata.PackageNotFoundError:
-            versions[name] = None
-    payload = {"schema_version": 1, "results": rows, "references": references,
-               "timings": timings, "environment": {"python": platform.python_version(), "packages": versions},
+    payload = {"schema_version": 1, "results": rows, "references": references, "timings": timings,
+               "environment": measurement_environment("qiskit", "qiskit-aer", "qiskit-algorithms", "ortools"),
                "provenance": {"shots": SHOTS, "depths": DEPTHS, "policies": POLICIES,
                               "evaluation_clock": "outage occurrence for replay cases, saved clock for saved states",
                               "truth_scope": "first machine outage for replay cases, verbatim for saved states",
@@ -332,7 +325,8 @@ def run_repair_study(cases, *, ceilings: tuple[int, ...], seeds: tuple[int, ...]
                               "aer_max_qubits": AER_MAX_QUBITS,
                               "qaoa_max_iter": QAOA_MAX_ITER, "qaoa_seconds": QAOA_SECONDS,
                               "solve_budget_seconds": SOLVE_BUDGET, "ceilings": ceilings, "seeds": seeds,
-                              "revision": _revision(), "corpus": corpus_identity}}
+                              "revision": _revision(), "corpus": corpus_identity,
+                              "corpus_path": str(corpus_path) if corpus_path else None}}
     payload["determinism_hash"] = _hash(rows)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -398,4 +392,4 @@ def run_corpus(corpus: Path, *, seed: int, output: Path):
         corpus_identity["split"] = split
         ceilings = (1, 32, 64, 128)
     return run_repair_study(cases, ceilings=ceilings, seeds=(seed,), output=output,
-                            corpus_identity=corpus_identity)
+                            corpus_identity=corpus_identity, corpus_path=corpus)

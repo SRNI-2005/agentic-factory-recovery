@@ -209,7 +209,7 @@ def benchmark(path: Path, *, settings: Settings, depths: tuple[int, ...],
                "shared_build_calibration_seconds": max(
                    0.0, prepared.preparation_seconds - prepared.reference.solve_seconds),
                "depths": depth_timings}
-    environment = {"fixture_path": str(Path(path)),
+    environment = {"fixture_path": str(Path(path)), "host": platform.node(),
                    "timestamp_utc": datetime.now(timezone.utc).isoformat(),
                    "python": platform.python_version(), "packages": _package_versions()}
     report = build_report(results, timings, environment)
