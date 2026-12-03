@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     benchmark_translation_accuracy: float = 0.90
     recovery_lock_wait_seconds: int = 600
     e2e_repeats: int = Field(default=10, gt=0)
+    publish_output_dir: str = "publication/"
 
     # --- Phase 4 local quantum research benchmark ---
     quantum_max_p: int = Field(default=3, gt=0)

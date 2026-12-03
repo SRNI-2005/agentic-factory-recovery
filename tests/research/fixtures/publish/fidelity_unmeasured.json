@@ -1,0 +1,15 @@
+{
+  "fixture_provenance": "synthetic golden input; not a measured Phase 3 run",
+  "translation": {
+    "aggregate": {"corpus_pass_rate": 0.9, "exact_match_rate": 0.8},
+    "per_kind": {
+      "MACHINE": {"corpus_pass_rate": 1.0, "exact_match_rate": 0.8}
+    }
+  },
+  "strategy": {
+    "baseline_infeasible": 2,
+    "measured": false,
+    "non_degradation_rate": 1.0,
+    "validity_rate": 0.9
+  }
+}

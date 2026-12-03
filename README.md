@@ -519,6 +519,10 @@ uv run python -m coe.cli recover --instance I --narrative "..." [--at MIN]
 uv run python -m coe.cli recover --instance I --narrative-file FILE
 uv run python -m coe.cli explain --instance I
 uv run python -m coe.cli benchmark fidelity --corpus data/corpus/fidelity-seed42 --seed 42
+uv run python -m coe.cli benchmark e2e --corpus data/corpus/phase5-v1 --repeats 10 --seed 42 --client-mode scripted --output recovery_replay.json
+uv run python -m coe.cli benchmark clarification --corpus data/corpus/phase5-clarification-v1 --seed 42 --out clarification_study.json
+uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmark --fixture tests/fixtures/quantum/micro_instance.json --out quantum_benchmark.json
+uv run python -m coe.cli benchmark publish --replay recovery_replay.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
 
 # MQTT
 uv run python -m coe.cli mqtt listen
@@ -566,6 +570,39 @@ uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmar
 The benchmark command writes one JSON report with the fixture SHA-256 and a
 determinism hash. Reproduce it with the same fixture, seed, settings, and
 runtime; optimizer wall-time limits can affect a depth result.
+
+### Phase 5 publication
+
+Publication consumes saved artifacts; it does not invoke a solver or LLM.
+Start TimescaleDB and apply migrations before database-backed replays. The
+authored Phase 5 corpus materializes each saved case and runs on isolated
+clones. The factory fidelity corpus instead requires `factory_demo_01` with an
+active baseline schedule; its replay uses isolated clones, leaving the named
+source instance intact. Use `--evidence-check both` for the authored replay to
+produce the paired evidence comparison.
+
+The fidelity report is produced by `benchmark fidelity`. That command uses the
+configured provider and database to validate translated events; configure
+`LLM_PROVIDER`, `LLM_MODEL`, the provider key, and start the DB first. Saved
+Phase 3 reports can be reused without repeating those calls. Set
+`PUBLISH_OUTPUT_DIR` to change the default `publication/` destination.
+
+```bash
+docker compose up -d
+uv run python -m coe.cli import mk01
+uv run python -m coe.cli scenario build --name factory_demo_01 --seed 42
+uv run python -m coe.cli solve baseline --instance factory_demo_01
+uv run python -m coe.cli benchmark fidelity --corpus data/corpus/fidelity-seed42 --seed 42
+uv run python -m coe.cli benchmark e2e --corpus data/corpus/phase5-v1 --split evaluation --repeats 10 --seed 42 --client-mode scripted --evidence-check both --output recovery_replay.json
+uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmark --fixture tests/fixtures/quantum/micro_instance.json --out quantum_benchmark.json
+uv run python -m coe.cli benchmark publish --replay recovery_replay.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
+```
+
+Pass `--replay` more than once to retain separate replay scopes in one bundle.
+Add `--clarification clarification_study.json` and/or
+`--repair repair_study.json` to include their saved research tables. All inputs
+are validated before publication files are replaced. Repeating publication
+with identical saved inputs produces identical table and manifest bytes.
 
 ```bash
 # Full suite (incl. slow pins, ~10 min)

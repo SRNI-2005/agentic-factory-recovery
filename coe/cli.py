@@ -326,6 +326,19 @@ def _run_clarification_benchmark(args) -> None:
     print(output)
 
 
+def _run_publish(args) -> None:
+    from coe.config import get_settings
+    from coe.research.publish import publish
+
+    output = args.out or get_settings().publish_output_dir
+    result = publish(replay=[Path(p) for p in args.replay],
+                     fidelity=Path(args.fidelity), quantum=Path(args.quantum),
+                     output=Path(output),
+                     clarification=Path(args.clarification) if args.clarification else None,
+                     repair=Path(args.repair) if args.repair else None)
+    print(result)
+
+
 def _run_quantum(args) -> None:
     """Run the opt-in local QAOA research benchmark."""
     from coe.config import get_settings
@@ -627,6 +640,14 @@ def build_parser() -> argparse.ArgumentParser:
     be.add_argument("--case-limit", type=_positive_integer, default=None,
                     help="replay only this many cases in corpus order")
     be.add_argument("--output", default="recovery_replay.json")
+    bp = bm_sub.add_parser("publish", help="publish saved research artifacts")
+    bp.add_argument("--replay", action="append", required=True,
+                    help="saved recovery_replay.json; repeat once per scope")
+    bp.add_argument("--fidelity", required=True, help="saved Phase 3 benchmark_report.json")
+    bp.add_argument("--quantum", required=True, help="saved Phase 4 quantum_benchmark.json")
+    bp.add_argument("--clarification", default=None)
+    bp.add_argument("--repair", default=None)
+    bp.add_argument("--out", default=None)
 
     quantum = sub.add_parser("quantum", help="local quantum research benchmark")
     quantum_sub = quantum.add_subparsers(dest="quantum_cmd", required=True)
@@ -816,6 +837,8 @@ def main(argv=None) -> None:
             _run_e2e_benchmark(args)
         elif args.benchmark_cmd == "clarification":
             _run_clarification_benchmark(args)
+        elif args.benchmark_cmd == "publish":
+            _run_publish(args)
 
     elif args.group == "quantum":
         _run_quantum(args)
