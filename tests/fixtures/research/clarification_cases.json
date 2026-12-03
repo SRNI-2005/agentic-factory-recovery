@@ -1,0 +1,157 @@
+{
+  "useful_prefix": {
+    "event_time": 0,
+    "reply_min": 0,
+    "reply_max": 3,
+    "horizon": 6,
+    "max_weighted_tardiness": 0,
+    "min_productive_minutes": 1,
+    "hypotheses": [
+      "up",
+      "down"
+    ],
+    "unavailable_machines": {
+      "up": {},
+      "down": {}
+    },
+    "snapshot": {
+      "horizon": 6,
+      "machines": [
+        "M1"
+      ],
+      "workers": [],
+      "operations": [
+        {
+          "operation_id": "cross",
+          "job_id": "J1",
+          "sequence": 0,
+          "alternatives": [
+            {
+              "machine_id": "M1",
+              "processing_time": 2
+            }
+          ]
+        }
+      ],
+      "assignments": []
+    }
+  },
+  "branch_machine_down": {
+    "event_time": 0,
+    "reply_min": 1,
+    "reply_max": 1,
+    "horizon": 4,
+    "max_weighted_tardiness": 0,
+    "hypotheses": [
+      "one",
+      "two"
+    ],
+    "unavailable_machines": {
+      "one": {
+        "M1": [
+          [
+            0,
+            4
+          ]
+        ]
+      },
+      "two": {}
+    },
+    "snapshot": {
+      "horizon": 4,
+      "machines": [
+        "M1",
+        "M2"
+      ],
+      "workers": [],
+      "operations": [
+        {
+          "operation_id": "op",
+          "job_id": "J1",
+          "sequence": 0,
+          "alternatives": [
+            {
+              "machine_id": "M1",
+              "processing_time": 1
+            },
+            {
+              "machine_id": "M2",
+              "processing_time": 1
+            }
+          ]
+        }
+      ],
+      "assignments": []
+    }
+  },
+  "zero_prefix": {
+    "event_time": 0,
+    "reply_min": 3,
+    "reply_max": 3,
+    "horizon": 5,
+    "max_weighted_tardiness": 0,
+    "min_productive_minutes": 1,
+    "hypotheses": [
+      "one"
+    ],
+    "unavailable_machines": {
+      "one": {}
+    },
+    "snapshot": {
+      "horizon": 5,
+      "machines": [
+        "M1"
+      ],
+      "workers": [],
+      "operations": [
+        {
+          "operation_id": "op",
+          "job_id": "J1",
+          "sequence": 0,
+          "alternatives": [
+            {
+              "machine_id": "M1",
+              "processing_time": 1
+            }
+          ],
+          "release": 3
+        }
+      ],
+      "assignments": []
+    }
+  },
+  "unknown_later": {
+    "event_time": 0,
+    "reply_min": 0,
+    "reply_max": 2,
+    "horizon": 6,
+    "max_weighted_tardiness": 0,
+    "hypotheses": [
+      "one"
+    ],
+    "unavailable_machines": {
+      "one": {}
+    },
+    "snapshot": {
+      "horizon": 6,
+      "machines": [
+        "M1"
+      ],
+      "workers": [],
+      "operations": [
+        {
+          "operation_id": "op",
+          "job_id": "J1",
+          "sequence": 0,
+          "alternatives": [
+            {
+              "machine_id": "M1",
+              "processing_time": 1
+            }
+          ]
+        }
+      ],
+      "assignments": []
+    }
+  }
+}
