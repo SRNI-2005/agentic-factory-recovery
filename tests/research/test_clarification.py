@@ -1,6 +1,7 @@
 import itertools
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -112,22 +113,26 @@ def test_workers_use_worker_specific_duration_and_remain_available_during_setup(
     assert proof.tardiness == {"left": 2, "right": 2}
 
 
-def test_unknown_after_feasible_reply_is_only_a_lower_bound(monkeypatch):
-    case = _case("unknown_later")
-    monkeypatch.setattr(
-        clarification, "solve_at",
-        lambda case, minute, *, seconds: clarification.PrefixProof(
-            status="UNKNOWN" if minute == 2 else "FEASIBLE",
-        ),
-    )
-    result = latest_reply(case, seconds=1)
+def test_unknown_later_reply_leaves_feasible_reply_as_lower_bound(monkeypatch):
+    clock = SimpleNamespace(now=20.0)
+    monkeypatch.setattr(clarification, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    cutoffs = []
+
+    def candidate(case, minute, *, fixed, end):
+        cutoffs.append(end)
+        clock.now += 0.25
+        return clarification.PrefixProof(status="UNKNOWN" if minute == 2 else "FEASIBLE")
+
+    monkeypatch.setattr(clarification, "_solve_at", candidate)
+    result = latest_reply(_case("unknown_later"), seconds=1)
     assert (result.status, result.minute) == ("LOWER_BOUND", 1)
+    assert cutoffs == [21.0, 21.0]
 
 
 def test_unknown_without_feasible_reply_preserves_uncertainty(monkeypatch):
     monkeypatch.setattr(
-        clarification, "solve_at",
-        lambda case, minute, *, seconds: clarification.PrefixProof(
+        clarification, "_solve_at",
+        lambda case, minute, *, fixed, end: clarification.PrefixProof(
             status="UNKNOWN" if minute == 1 else "INFEASIBLE",
         ),
     )
@@ -193,3 +198,48 @@ def test_fixed_work_cannot_be_reassigned_during_an_outage():
     case = ClarificationCase.model_validate(raw)
     assert solve_at(case, 2, seconds=2).status == "INFEASIBLE"
     assert not _exhaustive(case, 2)
+
+
+@pytest.mark.parametrize("stage", ["solve", "extract", "audit"])
+@pytest.mark.parametrize("scan", [False, True])
+def test_valid_candidate_finishing_after_cutoff_is_unknown(monkeypatch, stage, scan):
+    clock = SimpleNamespace(now=20.0)
+    monkeypatch.setattr(clarification, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    owner, method = {
+        "solve": (clarification.cp_model.CpSolver, "Solve"),
+        "extract": (clarification, "_read_slot"),
+        "audit": (clarification, "audit_schedule"),
+    }[stage]
+    original = getattr(owner, method)
+
+    def complete_late(*args, **kwargs):
+        result = original(*args, **kwargs)
+        clock.now = 21.25
+        return result
+
+    monkeypatch.setattr(owner, method, complete_late)
+    case = _case("unknown_later")
+    if scan:
+        result = latest_reply(case, seconds=1)
+        assert result.status == "UNKNOWN"
+        assert result.minute is None
+        assert result.proof is None
+    else:
+        proof = solve_at(case, 2, seconds=1)
+        assert proof.status == "UNKNOWN"
+        assert not proof.continuations
+
+
+def test_infeasibility_finishing_after_cutoff_is_unknown(monkeypatch):
+    clock = SimpleNamespace(now=20.0)
+    monkeypatch.setattr(clarification, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    original = clarification.cp_model.CpSolver.Solve
+
+    def complete_late(*args, **kwargs):
+        result = original(*args, **kwargs)
+        assert result == clarification.cp_model.INFEASIBLE
+        clock.now = 21.25
+        return result
+
+    monkeypatch.setattr(clarification.cp_model.CpSolver, "Solve", complete_late)
+    assert latest_reply(_case("zero_prefix"), seconds=1).status == "UNKNOWN"

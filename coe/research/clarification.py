@@ -272,7 +272,7 @@ def _read_slot(solver, op: Operation, slot: _Slot) -> Assignment:
     )
 
 
-def _verified_proof(case, reply, fixed, schedules):
+def _verified_proof(case, reply, fixed, schedules, *, end):
     common = None
     continuations, tardiness, validation = {}, {}, {}
     for hyp, rows in schedules.items():
@@ -286,6 +286,8 @@ def _verified_proof(case, reply, fixed, schedules):
             committed_omissions=frozenset(),
         )
         audit = audit_schedule(state, rows)
+        if time.monotonic() >= end:
+            return PrefixProof(status="UNKNOWN")
         prefix = tuple(row for row in rows if row.setup_start < reply)
         productive = sum(
             max(0, min(row.end, reply) - row.start) for row in rows
@@ -321,7 +323,10 @@ def solve_at(case: ClarificationCase, reply_minute: int, *, seconds: float) -> P
     end = _end_time(seconds)
     if type(reply_minute) is not int or not case.reply_min <= reply_minute <= case.reply_max:
         raise ValueError("reply minute outside inclusive case range")
-    fixed = _fixed_assignments(case)
+    return _solve_at(case, reply_minute, fixed=_fixed_assignments(case), end=end)
+
+
+def _solve_at(case, reply_minute, *, fixed, end):
     model = cp_model.CpModel()
     branches = {}
     for hypothesis in case.hypotheses:
@@ -330,13 +335,15 @@ def solve_at(case: ClarificationCase, reply_minute: int, *, seconds: float) -> P
         branches[hypothesis] = _build_branch(model, case, hypothesis, reply_minute, fixed)
     _tie_prefix(model, branches, reply_minute)
 
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
     remaining = end - time.monotonic()
     if remaining <= 0:
         return PrefixProof(status="UNKNOWN")
-    solver = cp_model.CpSolver()
-    solver.parameters.num_search_workers = 1
     solver.parameters.max_time_in_seconds = remaining
     status = solver.Solve(model)
+    if time.monotonic() >= end:
+        return PrefixProof(status="UNKNOWN")
     if status == cp_model.INFEASIBLE:
         return PrefixProof(status="INFEASIBLE")
     if status == cp_model.MODEL_INVALID:
@@ -352,18 +359,20 @@ def solve_at(case: ClarificationCase, reply_minute: int, *, seconds: float) -> P
         )
         for hyp, slots in branches.items()
     }
-    return _verified_proof(case, reply_minute, fixed, schedules)
+    if time.monotonic() >= end:
+        return PrefixProof(status="UNKNOWN")
+    proof = _verified_proof(case, reply_minute, fixed, schedules, end=end)
+    return proof if time.monotonic() < end else PrefixProof(status="UNKNOWN")
 
 
 def latest_reply(case: ClarificationCase, *, seconds: float) -> DeadlineResult:
     end = _end_time(seconds)
-    _fixed_assignments(case)
+    fixed = _fixed_assignments(case)
     saw_unknown = False
     for minute in range(case.reply_max, case.reply_min - 1, -1):
-        remaining = end - time.monotonic()
-        if remaining <= 0:
+        if time.monotonic() >= end:
             return DeadlineResult(status="UNKNOWN")
-        proof = solve_at(case, minute, seconds=remaining)
+        proof = _solve_at(case, minute, fixed=fixed, end=end)
         if proof.status == "FEASIBLE":
             return DeadlineResult(
                 status="LOWER_BOUND" if saw_unknown else "PROVEN", minute=minute, proof=proof,
