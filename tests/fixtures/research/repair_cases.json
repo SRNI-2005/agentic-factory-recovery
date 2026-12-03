@@ -1,0 +1,31 @@
+{
+  "outage_repair": {
+    "minute": 0,
+    "truth_through": 6,
+    "snapshot": {
+      "horizon": 6,
+      "machines": ["M1", "M2"],
+      "workers": ["W1"],
+      "initial_stock": {"S": 1},
+      "operations": [
+        {"operation_id": "a", "job_id": "J", "sequence": 0, "due": 3, "weight": 2,
+         "alternatives": [{"machine_id": "M1", "processing_time": 2}, {"machine_id": "M2", "processing_time": 1}]},
+        {"operation_id": "b", "job_id": "J", "sequence": 1, "due": 4, "weight": 2,
+         "alternatives": [{"machine_id": "M1", "processing_time": 1}, {"machine_id": "M2", "processing_time": 2}]},
+        {"operation_id": "c", "job_id": "K", "sequence": 0, "due": 3, "weight": 1,
+         "requirements": [{"sku": "S", "quantity": 1}],
+         "alternatives": [{"machine_id": "M2", "processing_time": 1, "workers": {"W1": 1}}]}
+      ],
+      "assignments": [
+        {"operation_id": "a", "job_id": "J", "machine_id": "M1", "start": 1, "end": 3, "processing_time": 2, "setup_start": 1, "setup_end": 1, "setup_time": 0},
+        {"operation_id": "b", "job_id": "J", "machine_id": "M1", "start": 3, "end": 4, "processing_time": 1, "setup_start": 3, "setup_end": 3, "setup_time": 0},
+        {"operation_id": "c", "job_id": "K", "machine_id": "M2", "worker_id": "W1", "start": 2, "end": 3, "processing_time": 1, "setup_start": 2, "setup_end": 2, "setup_time": 0}
+      ]
+    },
+    "unavailable_machines": {"M1": [{"start": 0, "end": 2}]},
+    "unavailable_workers": {},
+    "material_events": [],
+    "deferred_starts": [],
+    "committed_omissions": []
+  }
+}
