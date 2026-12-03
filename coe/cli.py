@@ -339,6 +339,11 @@ def _run_quantum(args) -> None:
     from coe.quantum import benchmark as harness
 
     try:
+        if args.quantum_cmd == "repair-benchmark":
+            from coe.research.repair_study import run_corpus
+            output = run_corpus(Path(args.corpus), seed=args.seed, output=Path(args.out))
+            print(output)
+            return
         if args.quantum_cmd == "benchmark":
             output = Path(args.out)
             harness.benchmark(
@@ -625,14 +630,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     quantum = sub.add_parser("quantum", help="local quantum research benchmark")
     quantum_sub = quantum.add_subparsers(dest="quantum_cmd", required=True)
-    for name in ("calibrate", "solve", "benchmark"):
+    for name in ("calibrate", "solve", "benchmark", "repair-benchmark"):
         command = quantum_sub.add_parser(name)
-        command.add_argument("--fixture", required=True)
+        if name != "repair-benchmark":
+            command.add_argument("--fixture", required=True)
         command.set_defaults(command_parser=command)
     qsolve = quantum_sub.choices["solve"]
     qsolve.add_argument("--p", type=_positive_depth, required=True)
     qbenchmark = quantum_sub.choices["benchmark"]
     qbenchmark.add_argument("--out", default="quantum_benchmark.json")
+    qrepair = quantum_sub.choices["repair-benchmark"]
+    qrepair.add_argument("--corpus", required=True)
+    qrepair.add_argument("--seed", type=int, required=True)
+    qrepair.add_argument("--out", required=True)
 
     sim = sub.add_parser("simulate",
                          help="replay a scripted disruption day")
