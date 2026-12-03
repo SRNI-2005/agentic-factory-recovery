@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .audit import audit_schedule
-from .cases import Event, ResourceState, load_cases, state_at
+from .cases import Event, ResourceState, Window, load_cases, state_at
 from .repair import build_neighborhood, decode_candidate, encode_qubo, solve_exact
 
 POLICIES = ("direct_impact", "dependency_aware")
@@ -366,6 +366,15 @@ def _load_fixture(corpus):
                                 else frozenset(raw["committed_omissions"])),
     }
     state = ResourceState.model_validate(raw)
+    if event is not None:
+        if event.kind != "machine_down" or event.resource_id not in state.machines or event.start is None:
+            raise ValueError("fixture outage must declare a machine-down interval on a known machine")
+        horizon = state.snapshot.horizon
+        end = min(event.end, horizon) if event.end is not None else horizon
+        if event.start >= end or state.unavailable_machines != {
+            event.resource_id: (Window(start=event.start, end=end),)
+        }:
+            raise ValueError("fixture outage does not match the saved machine unavailability")
     return _SavedState(case_id, snapshot_sha, fixture_sha, state, event), {
         "corpus_id": corpus_id, "version": version, "source_sha256": fixture_sha,
     }

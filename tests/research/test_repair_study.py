@@ -270,3 +270,19 @@ def test_missing_aer_module_retains_attempts_and_classical_control(tmp_path, mon
     assert len(qaoa_rows) == 2
     assert all(row["status"] == "SAMPLER_FAILED" and row["shots"] == 0 for row in qaoa_rows)
     assert all(row["shots"] == study.SHOTS for row in report["results"] if row["method"] == "classical")
+
+
+@pytest.mark.parametrize("change", [
+    {"kind": "worker_absent"},
+    {"resource_id": "missing"},
+    {"start": None},
+    {"end": 3},
+])
+def test_versioned_fixture_rejects_inconsistent_outage_metadata(tmp_path, change):
+    fixture = FIXTURE.with_name("repair_study_v1.json")
+    payload = json.loads(fixture.read_text())
+    payload["outage_event"].update(change)
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="fixture outage"):
+        study._load_fixture(invalid)
