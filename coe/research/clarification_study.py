@@ -156,6 +156,7 @@ class Execution:
     deadline: int | None
     deadline_status: str | None
     prefix_idle: bool | None
+    clarification_time: int | None
 
 
 def _execute(
@@ -172,6 +173,7 @@ def _execute(
     decisions = []
     solve_seconds = 0.0
     deadline = deadline_status = prefix_idle = None
+    clarification_time = None
     pending: tuple[Assignment, ...] = ()
     continuations = {}
     added: Intervals = {}
@@ -253,7 +255,7 @@ def _execute(
     if deadline is not None:
         events.append((deadline, 2, "deadline"))
     for minute, _, reason in sorted(events):
-        if minute >= spec.horizon:
+        if minute > spec.horizon:
             break
         dispatch_before(minute)
         pending = install(pending)
@@ -264,11 +266,21 @@ def _execute(
             continue
         if reason == "new_event":
             added = _union(added, _intervals(new_event.unavailable_machines))
-            answer = new_event.resolution or answer
             continuations = {}
+            observation = new_event.resolution
         else:
-            prior_answer = answer
-            answer = reply
+            observation = reply
+        prior_answer = answer
+        if isinstance(observation, OutOfSetReply) and observation.unavailable_machines is None:
+            # Ruling out the original hypotheses does not contradict an
+            # already identified out-of-set outage.
+            if not isinstance(answer, OutOfSetReply):
+                answer = observation
+        elif observation is not None:
+            answer = observation
+            if clarification_time is None:
+                clarification_time = minute
+        if reason == "reply":
             if isinstance(answer, ModeledReply) and answer.hypothesis in continuations:
                 pending = install((*pending, *continuations[answer.hypothesis]))
                 continuations, status = {}, "FEASIBLE"
@@ -277,12 +289,13 @@ def _execute(
             continuations = {}
             # The conservative schedule is already valid in every modeled
             # branch. The top guess can stand when the reply confirms it.
-            if reason == "reply" and status == "FEASIBLE" and isinstance(answer, ModeledReply):
-                if policy == "robust_schedule" and prior_answer is None:
+            if status == "FEASIBLE":
+                if policy == "robust_schedule" and prior_answer is None and isinstance(answer, ModeledReply):
                     record(minute, reason, "KEEP_PLAN")
                     continue
                 previous = outages_for(prior_answer)
-                if previous is not None and _union(previous) == _union(outages_for(answer)):
+                current = outages_for(answer)
+                if previous is not None and current is not None and _union(previous) == _union(current):
                     record(minute, reason, "KEEP_PLAN")
                     continue
         pending, status = replan(minute, outages_for(answer))
@@ -290,10 +303,10 @@ def _execute(
 
     dispatch_before(spec.horizon)
     return Execution(tuple(sorted(started.values(), key=_order)), decisions,
-                     solve_seconds, deadline, deadline_status, prefix_idle)
+                     solve_seconds, deadline, deadline_status, prefix_idle, clarification_time)
 
 
-def _score(spec: ClarificationCase, truth: Adjudication, assignments, reply_time):
+def _score(spec: ClarificationCase, truth: Adjudication, assignments, clarification_time):
     hidden = _union(_intervals(truth.unavailable_machines))
     truth_windows = {
         machine: tuple(Window(start=start, end=end) for start, end in windows)
@@ -311,8 +324,8 @@ def _score(spec: ClarificationCase, truth: Adjudication, assignments, reply_time
         jobs[op.job_id].append(op)
 
     invalid = interrupted = productive = 0
-    unfinished, overdue = [], []
-    wait_end = spec.horizon if reply_time is None else min(reply_time, spec.horizon)
+    unfinished, overdue, dependency_blocked = [], [], []
+    wait_end = spec.horizon if clarification_time is None else clarification_time
     for job_id, operations in sorted(jobs.items()):
         complete = True
         operations.sort(key=lambda op: op.sequence)
@@ -320,6 +333,8 @@ def _score(spec: ClarificationCase, truth: Adjudication, assignments, reply_time
             row = issued.get(op.operation_id)
             if row is None:
                 complete = False
+            elif not complete:
+                dependency_blocked.append(op.operation_id)
             else:
                 outage = next((w for w in truth_windows.get(row.machine_id, ())
                                if row.setup_start < w.end and w.start < row.end), None)
@@ -330,9 +345,8 @@ def _score(spec: ClarificationCase, truth: Adjudication, assignments, reply_time
                         invalid += 1
                     else:
                         interrupted += 1
-                if complete:
-                    productive += max(0, min(actual_end, wait_end) - max(row.start, spec.event_time))
-                complete = complete and outage is None
+                productive += max(0, min(actual_end, wait_end) - max(row.start, spec.event_time))
+                complete = outage is None
             if not complete:
                 unfinished.append(op.operation_id)
         final = operations[-1]
@@ -344,6 +358,7 @@ def _score(spec: ClarificationCase, truth: Adjudication, assignments, reply_time
     return {
         "invalid_starts": invalid,
         "interrupted_operations": interrupted,
+        "dependency_blocked_operations": sorted(dependency_blocked),
         "productive_machine_minutes": productive,
         "weighted_tardiness": None if unfinished else audit.weighted_tardiness,
         "job_due_date_misses": len(overdue),
@@ -383,15 +398,16 @@ def run_clarification_study(cases: Iterable[StudyCase | dict], *, seed: int, out
                         reply.kind if reply else None
                     ),
                     "new_event_at": case.new_event.at if case.new_event else None,
+                    "clarification_time": run.clarification_time,
                     "deadline": run.deadline, "deadline_status": run.deadline_status,
                     "clarification_deadline_missed": run.deadline is not None and (
-                        reply_time is None or reply_time > run.deadline
+                        run.clarification_time is None or run.clarification_time > run.deadline
                     ),
                     "prefix_idle": run.prefix_idle,
                     "questions_asked": int(policy in {"immediate_question_hold", "shared_work_continuation"}),
                     "assignments": [a.model_dump(mode="json") for a in run.assignments],
                     "decisions": run.decisions,
-                    **_score(spec, case.truth, run.assignments, reply_time),
+                    **_score(spec, case.truth, run.assignments, run.clarification_time),
                 })
                 timings.append({**key, "solve_seconds": run.solve_seconds})
     output.mkdir(parents=True, exist_ok=True)

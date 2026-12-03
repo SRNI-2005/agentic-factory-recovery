@@ -322,3 +322,66 @@ def test_absent_reply_holds_after_deadline(tmp_path):
     assert row["clarification_deadline_missed"] is True
     assert set(_placements(row)) == {"common"}
     assert _placements(rows[HOLD, None]) == {}
+
+
+@pytest.mark.parametrize("later_source", ["reply", "new_event"])
+def test_compatible_partial_observation_preserves_resolved_outage(tmp_path, later_source):
+    case = _case(draws=(3,))
+    spec = case["clarification"]
+    spec["max_weighted_tardiness"] = 0
+    spec["snapshot"]["operations"][1].update(release=14, due=16)
+    resolution = {"kind": "out_of_set", "unavailable_machines": {"M3": [[10, 17]]}}
+    partial = {"kind": "out_of_set"}
+    case["truth"] = {"hypothesis": "unmodeled", "unavailable_machines": {"M3": [[10, 17]]}}
+    case["reply"] = partial if later_source == "reply" else resolution
+    case["reply_draws"] = [3 if later_source == "reply" else 1]
+    case["new_event"] = {
+        "at": 11 if later_source == "reply" else 13,
+        "unavailable_machines": {},
+        "resolution": resolution if later_source == "reply" else partial,
+    }
+
+    for row in _run(tmp_path, case)["rows"]:
+        assert _placements(row)["ambiguous"] == ("M1", 14, 14, 16)
+        assert row["audit_valid"] is True
+        assert row["clarification_time"] == 11
+
+
+@pytest.mark.parametrize("delay", [3, None])
+def test_resolving_event_ends_wait_and_meets_deadline_before_reply(tmp_path, delay):
+    case = _case(draws=(delay,))
+    case["new_event"] = {
+        "at": 11, "unavailable_machines": {},
+        "resolution": {"kind": "modeled", "hypothesis": "m3-down"},
+    }
+    if delay is None:
+        case["reply"] = None
+    row = _rows(_run(tmp_path, case))[SHARED, delay]
+
+    assert row["deadline"] == 12
+    assert row["reply_time"] == (13 if delay else None)
+    assert row["clarification_time"] == 11
+    assert row["clarification_deadline_missed"] is False
+    assert row["productive_machine_minutes"] == 1
+    assert row["audit_valid"] is True
+
+
+def test_hidden_interruption_reports_issued_dependency_blocked_start(tmp_path):
+    case = _case(draws=(None,))
+    case["reply"] = None
+    spec = case["clarification"]
+    spec["max_weighted_tardiness"] = 0
+    spec["unavailable_machines"] = {"m1-down": {}, "m3-down": {"M3": [[10, 18]]}}
+    predecessor = _op("first", ["M1"], duration=2)
+    successor = _op("second", ["M2"], release=12, due=14)
+    successor.update(job_id="first", sequence=1)
+    spec["snapshot"]["operations"] = [predecessor, successor]
+    case["truth"] = {"hypothesis": "omitted", "unavailable_machines": {"M1": [[11, 12]]}}
+
+    row = _rows(_run(tmp_path, case))[TOP, None]
+    assert _placements(row) == {"first": ("M1", 10, 10, 12), "second": ("M2", 12, 12, 14)}
+    assert row["interrupted_operations"] == 1
+    assert row["invalid_starts"] == 0
+    assert row["dependency_blocked_operations"] == ["second"]
+    assert row["unfinished_operations"] == ["first", "second"]
+    assert row["productive_machine_minutes"] == 1
