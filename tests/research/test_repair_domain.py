@@ -14,7 +14,8 @@ FIXTURE = Path(__file__).parents[1] / "fixtures/research/repair_cases.json"
 
 
 def _case(name="outage_repair"):
-    raw = json.loads(FIXTURE.read_text())[name]
+    raw = (json.loads(FIXTURE.with_name("repair_study_v1.json").read_text())["state"]
+           if name == "dependency_improvement" else json.loads(FIXTURE.read_text())[name])
     for resource in ("unavailable_machines", "unavailable_workers"):
         raw[resource] = {key: tuple(windows) for key, windows in raw[resource].items()}
     raw["material_events"] = tuple(raw["material_events"])
@@ -82,15 +83,7 @@ def test_restricted_cpsat_matches_enumeration_and_qubo_uses_same_domains():
 
 
 def test_dependency_aware_can_improve_on_direct_impact_at_the_same_ceiling():
-    case = _case()
-    snapshot = case.snapshot.model_copy(update={
-        "assignments": tuple(
-            row.model_copy(update={"start": 4, "end": 5, "setup_start": 4, "setup_end": 4})
-            if row.operation_id == "b" else row
-            for row in case.snapshot.assignments
-        ),
-    })
-    case = case.model_copy(update={"snapshot": snapshot})
+    case = _case("dependency_improvement")
     direct = build_neighborhood(case, policy="direct_impact", ceiling=64)
     aware = build_neighborhood(case, policy="dependency_aware", ceiling=64)
     assert direct.selected_operations == ("a",)
