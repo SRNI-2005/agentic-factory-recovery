@@ -370,3 +370,49 @@ def test_replay_preflight_preserves_both_corpus_splits_and_rejects_job_field_dri
     active = inert.model_copy(update={"events": (outage,)})
     with pytest.raises(ValueError, match="requires a shared family"):
         adapter.validate_cases((active,))
+
+
+def test_live_translation_prompt_is_identical_in_both_evidence_modes(monkeypatch):
+    from pathlib import Path
+
+    import pytest
+
+    from coe.agents import graph
+    from coe.research import replay_db
+    from coe.research.cases import load_cases
+    from coe.research.replay_policy import INCOMPLETE_PROMPT, incomplete_record
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-ambiguity-restoration")
+    variants, *_ = replay_db._trajectories(case)
+    (meta, event, observation), *_ = replay_db._steps(case, "llm_translation", variants)
+    calls = []
+    parsers = []
+
+    class CaptureClient:
+        def complete(self, *, system, user):
+            calls.append((system, user))
+            return '{"missing_resource":"MACHINE"}'
+
+    class Captured(Exception):
+        pass
+
+    def capture_translation(_instance, *, narrative, policy_options, **kwargs):
+        options = policy_options["translation_options"]
+        parsers.append(options["incomplete_parser"])
+        policy_options["translation_client"].complete(
+            system="Translate one report." + options["prompt_addendum"], user=narrative)
+        raise Captured
+
+    monkeypatch.setattr(graph, "execute_recovery", capture_translation)
+    monkeypatch.setattr(replay_db, "_last_version", lambda _: (1, False))
+    adapter = replay_db.DatabaseReplayAdapter()
+    for evidence_enabled in (False, True):
+        with pytest.raises(Captured):
+            adapter._step(case, "replay-clone", meta, event, observation,
+                          case.snapshot.assignments, [], "llm_translation", 17,
+                          evidence_enabled, (CaptureClient(), {}), 12)
+
+    assert calls[0] == calls[1]
+    assert INCOMPLETE_PROMPT in calls[0][0]
+    assert parsers == [None, incomplete_record]

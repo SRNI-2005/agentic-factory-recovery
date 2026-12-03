@@ -194,8 +194,7 @@ class DatabaseReplayAdapter:
             policy_options={
                 "translation_client": translator,
                 "translation_options": {"record_parser": parse_replay_record,
-                                        "prompt_addendum": PROMPT_ADDENDUM + (
-                                            INCOMPLETE_PROMPT if evidence_enabled else ""),
+                                        "prompt_addendum": PROMPT_ADDENDUM + INCOMPLETE_PROMPT,
                                         "incomplete_parser": incomplete_record if evidence_enabled else None},
                 "strategy_enabled": policy == "full_llm", "strategy_client": strategy,
                 "compile": compile_payload, "solve_budget": self.solve_budget,

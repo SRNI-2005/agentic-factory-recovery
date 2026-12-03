@@ -19,7 +19,7 @@ PROMPT_ADDENDUM = (
     "\nReplay additionally accepts MACHINE event_type RESTORE and an optional positive "
     "integer quantity for MATERIAL. occurred_at is the effective time of the loss, "
     "delivery or restoration, even if it is reported at another time. "
-    "Omit an unstated duration or quantity. Return an error for unidentified resources."
+    "Omit an unstated duration or quantity."
 )
 
 # Scripted completions are authored for exact report texts, independently of
@@ -47,7 +47,7 @@ _NUMBERS = {"one": 1, "two": 2, "three": 3}
 
 
 INCOMPLETE_PROMPT = (
-    '\nIf the kind is clear but you cannot identify the affected resource, '
+    '\nIf the kind is clear but the report does not identify one affected resource, '
     'output only {"missing_resource":"MACHINE"|"WORKER"|"MATERIAL"}.'
 )
 _RESOURCE_FIELDS = {kind: field for kind, field, _ in _EVENT_TYPES.values()}
