@@ -286,3 +286,21 @@ def test_versioned_fixture_rejects_inconsistent_outage_metadata(tmp_path, change
     invalid.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match="fixture outage"):
         study._load_fixture(invalid)
+
+
+@pytest.mark.parametrize(("section", "change"), [
+    ("state", {"truth_through": 7}),
+    ("state", {"minute": -1}),
+    ("state", {"minute": 2, "truth_through": 1}),
+    ("outage_event", {"at": 7}),
+    ("outage_event", {"known_at": 7}),
+    ("outage_event", {"at": 1, "known_at": 1}),
+])
+def test_versioned_fixture_rejects_inconsistent_outage_clock(tmp_path, section, change):
+    fixture = FIXTURE.with_name("repair_study_v1.json")
+    payload = json.loads(fixture.read_text())
+    payload[section].update(change)
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="fixture outage"):
+        study._load_fixture(invalid)

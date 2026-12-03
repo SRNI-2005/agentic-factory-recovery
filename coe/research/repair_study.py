@@ -370,6 +370,10 @@ def _load_fixture(corpus):
         if event.kind != "machine_down" or event.resource_id not in state.machines or event.start is None:
             raise ValueError("fixture outage must declare a machine-down interval on a known machine")
         horizon = state.snapshot.horizon
+        if not 0 <= state.minute <= state.truth_through <= horizon:
+            raise ValueError("fixture outage requires saved clocks in order within the horizon")
+        if max(event.at, event.announcement) > horizon or min(event.at, event.announcement) > state.truth_through:
+            raise ValueError("fixture outage must be within the horizon and known or effective by the saved cutoff")
         end = min(event.end, horizon) if event.end is not None else horizon
         if event.start >= end or state.unavailable_machines != {
             event.resource_id: (Window(start=event.start, end=end),)
