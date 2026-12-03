@@ -310,6 +310,22 @@ def _run_e2e_benchmark(args) -> None:
     print(output)
 
 
+def _run_clarification_benchmark(args) -> None:
+    """Run the offline, machine-only Phase 5 clarification simulator."""
+    from coe.research.clarification_study import (
+        load_study_cases, run_clarification_study,
+    )
+
+    cases = load_study_cases(Path(args.corpus))
+    split_cases = tuple(case for case in cases if case.split == args.split)
+    if not split_cases:
+        raise SystemExit(f"no clarification cases in split '{args.split}'")
+    output = run_clarification_study(
+        split_cases, seed=args.seed, output=Path(args.out),
+    )
+    print(output)
+
+
 def _run_quantum(args) -> None:
     """Run the opt-in local QAOA research benchmark."""
     from coe.config import get_settings
@@ -583,6 +599,13 @@ def build_parser() -> argparse.ArgumentParser:
     bf = bm_sub.add_parser("fidelity")
     bf.add_argument("--corpus", required=True)
     bf.add_argument("--seed", type=int, default=None)
+    bc = bm_sub.add_parser("clarification",
+                           help="offline simulated clarification policy comparison")
+    bc.add_argument("--corpus", required=True)
+    bc.add_argument("--seed", type=int, required=True)
+    bc.add_argument("--out", required=True)
+    bc.add_argument("--split", choices=("development", "evaluation"),
+                    default="evaluation")
     from coe.config import get_settings
     be = bm_sub.add_parser("e2e")
     be.add_argument("--corpus", required=True)
@@ -781,6 +804,8 @@ def main(argv=None) -> None:
             _run_benchmark(args)
         elif args.benchmark_cmd == "e2e":
             _run_e2e_benchmark(args)
+        elif args.benchmark_cmd == "clarification":
+            _run_clarification_benchmark(args)
 
     elif args.group == "quantum":
         _run_quantum(args)

@@ -1,0 +1,66 @@
+[
+  {
+    "case_id": "synthetic-machine-ambiguity",
+    "split": "development",
+    "observed_answer": "new_event",
+    "clarification": {
+      "event_time": 0,
+      "reply_min": 0,
+      "reply_max": 3,
+      "horizon": 6,
+      "max_weighted_tardiness": 20,
+      "min_productive_minutes": 1,
+      "hypotheses": ["m1-down", "m3-down"],
+      "unavailable_machines": {
+        "m1-down": {"M1": [[0, 6]]},
+        "m3-down": {"M3": [[0, 6]]}
+      },
+      "snapshot": {
+        "horizon": 6,
+        "machines": ["M1", "M2", "M3"],
+        "workers": [],
+        "operations": [
+          {"operation_id": "common", "job_id": "J1", "sequence": 0, "alternatives": [{"machine_id": "M2", "processing_time": 1}]},
+          {"operation_id": "ambiguous", "job_id": "J2", "sequence": 0, "due": 1, "weight": 1, "alternatives": [{"machine_id": "M1", "processing_time": 2}, {"machine_id": "M3", "processing_time": 2}]}
+        ],
+        "assignments": []
+      }
+    },
+    "truth": {"hypothesis": "m3-unmodeled", "unavailable_machines": {"M3": [[0, 6]]}},
+    "new_event_at": 1,
+    "new_event_machines": {"M3": [[0, 6]]},
+    "reply_draws": [1, 4]
+  },
+  {
+    "case_id": "no-common-productive-plan",
+    "split": "development",
+    "observed_answer": "new_event",
+    "clarification": {
+      "event_time": 0,
+      "reply_min": 0,
+      "reply_max": 3,
+      "horizon": 6,
+      "max_weighted_tardiness": 20,
+      "min_productive_minutes": 2,
+      "hypotheses": ["m1-down", "m3-down"],
+      "unavailable_machines": {
+        "m1-down": {"M1": [[0, 6]]},
+        "m3-down": {"M3": [[0, 6]]}
+      },
+      "snapshot": {
+        "horizon": 6,
+        "machines": ["M1", "M2", "M3"],
+        "workers": [],
+        "operations": [
+          {"operation_id": "common", "job_id": "J1", "sequence": 0, "alternatives": [{"machine_id": "M2", "processing_time": 1}]},
+          {"operation_id": "ambiguous", "job_id": "J2", "sequence": 0, "due": 1, "weight": 1, "alternatives": [{"machine_id": "M1", "processing_time": 2}, {"machine_id": "M3", "processing_time": 2}]}
+        ],
+        "assignments": []
+      }
+    },
+    "truth": {"hypothesis": "m3-unmodeled", "unavailable_machines": {"M3": [[0, 6]]}},
+    "new_event_at": 1,
+    "new_event_machines": {"M3": [[0, 6]]},
+    "reply_draws": [1, 4]
+  }
+]

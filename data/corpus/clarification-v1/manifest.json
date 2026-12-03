@@ -1,0 +1,8 @@
+{
+  "schema_version": "clarification-corpus-v1",
+  "cases_sha256": "4f6e268eef9e068d395357bc2765d1270a58a9ba01e4df0040864deab4f6fb01",
+  "count": 3,
+  "provenance": "Authored synthetic machine-outage fixtures for the Phase 5 B2 simulator study. This corpus is separate from phase5-v1 because B1 rejects material state and every phase5-v1 case contains material state.",
+  "splits": {"development": 2, "evaluation": 1},
+  "limitations": "Synthetic two-operation examples establish protocol behavior only; they are not representative plant evidence and do not support field performance claims."
+}
