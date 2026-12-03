@@ -96,11 +96,14 @@ def test_optional_studies_add_only_their_tables(tmp_path):
                                         "rows": [{**c, "decisions": ["hold"]}],
                                         "timings": [{**c, "solve_seconds": 0.2}]}))
     r = {"case_id": "r", "policy": "direct_impact", "ceiling": 32}
+    full = {"case_id": "r", "policy": "full_recovery", "ceiling": None,
+            "method": "full_cp_sat", "seed": None, "depth": None, "status": "UNKNOWN"}
     repair.write_text(json.dumps({
         "schema_version": 1,
-        "results": [{**r, "method": "restricted_cp_sat", "seed": None, "depth": None,
+        "results": [full, {**r, "method": "restricted_cp_sat", "seed": None, "depth": None,
                      "status": "OPTIMAL", "allowed_placements": [{"machine_id": "M1"}]}],
-        "timings": [{**r, "kind": "restricted_reference", "solve_seconds": 0.3,
+        "timings": [{"case_id": "r", "kind": "full_reference", "solve_seconds": 0.0},
+                    {**r, "kind": "restricted_reference", "solve_seconds": 0.3,
                      "validation_seconds": 0.1},
                     {**r, "kind": "qubo_encoding", "preparation_seconds": 0.4}]}))
     output = tmp_path / "publication"
@@ -115,7 +118,7 @@ def test_optional_studies_add_only_their_tables(tmp_path):
     assert result["solve_seconds"] == "0.2"
     assert json.loads(result["decisions"]) == ["hold"]
     with (output / "quantum_repair_comparison.csv").open() as stream:
-        rows = {row["record_type"]: row for row in csv.DictReader(stream)}
+        rows = {row["record_type"]: row for row in csv.DictReader(stream) if row["method"] != "full_cp_sat"}
     assert rows["result"]["validation_seconds"] == "0.1"
     assert rows["shared_timing"]["preparation_seconds"] == "0.4"
 
@@ -225,3 +228,56 @@ def test_regeneration_uses_saved_controls_and_hash_bound_provenance(tmp_path):
     manifest = json.loads((output / "manifest.json").read_text())
     assert manifest["regeneration_provenance_missing"] == ["replay 1"]
     assert "Pre-prompt snapshot." not in manifest["evidence_notes"]
+
+
+def test_scripted_fidelity_recipe_has_clean_checkout_setup(tmp_path):
+    src = inputs(tmp_path)
+    fidelity = json.loads(src["fidelity"].read_text())
+    fidelity.update(settings={"client_mode": "scripted", "seed": 42, "solve_budget_seconds": 60,
+                              "translation_accuracy": 0.9},
+                    provenance={"corpus_path": "data/corpus/fidelity-seed42",
+                                "scripted_fixture": "corpus-truth-v1"})
+    src["fidelity"].write_text(json.dumps(fidelity))
+    output = publish(**src, output=tmp_path / "publication")
+    manifest = json.loads((output / "manifest.json").read_text())
+    commands = manifest["commands"]
+    build = next(i for i, command in enumerate(commands) if "scenario build" in command)
+    assert commands[build - 3:build] == [
+        "uv run python -m coe.cli import mk01",
+        "uv run python -m coe.cli import hutter --path data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt",
+        "uv run python -m coe.cli import gass",
+    ]
+    assert any("benchmark fidelity" in command and "--client-mode scripted" in command
+               for command in commands)
+
+
+@pytest.mark.parametrize("missing", ["full_reference", "restricted_reference"])
+def test_requires_reference_timings(tmp_path, missing):
+    src = inputs(tmp_path)
+    repair = tmp_path / "repair.json"
+    case = {"case_id": "repair-a"}
+    full = {**case, "policy": "full_recovery", "ceiling": None, "method": "full_cp_sat",
+            "seed": None, "depth": None, "status": "UNKNOWN"}
+    restricted = {**case, "policy": "direct_impact", "ceiling": 1, "method": "restricted_cp_sat",
+                  "seed": None, "depth": None, "status": "OVER_BUDGET"}
+    skipped = {**restricted, "method": "qaoa", "seed": 42, "depth": 1}
+    times = [
+        {**case, "kind": "full_reference", "solve_seconds": 0.1},
+        {**case, "policy": "direct_impact", "ceiling": 1,
+         "kind": "restricted_reference", "solve_seconds": 0.0},
+    ]
+    record = {"schema_version": 1, "results": [full, restricted, skipped],
+              "timings": [row for row in times if row["kind"] != missing]}
+    repair.write_text(json.dumps(record))
+    output = tmp_path / "publication"
+
+    with pytest.raises(ValueError, match=f"repair.json.*missing .*{missing}"):
+        publish(**src, repair=repair, output=output)
+    assert not output.exists()
+
+    record["timings"] = times
+    repair.write_text(json.dumps(record))
+    publish(**src, repair=repair, output=output)
+    with (output / "quantum_repair_comparison.csv").open() as stream:
+        rows = {row["method"]: row for row in csv.DictReader(stream)}
+    assert rows["qaoa"]["solve_seconds"] == ""

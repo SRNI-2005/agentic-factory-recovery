@@ -581,22 +581,29 @@ active baseline schedule; its replay uses isolated clones, leaving the named
 source instance intact. Use `--evidence-check both` for the authored replay to
 produce the paired evidence comparison.
 
-The fidelity report is produced by `benchmark fidelity`. That command uses the
-configured provider and database to validate translated events; configure
-`LLM_PROVIDER`, `LLM_MODEL`, the provider key, and start the DB first. Saved
-Phase 3 reports can be reused without repeating those calls. Set
-`PUBLISH_OUTPUT_DIR` to change the default `publication/` destination.
+Use `benchmark fidelity --client-mode scripted` for clean-checkout
+reproduction. The named `corpus-truth-v1` client uses the corpus's authored
+answers and exercises the translation schema and resource validation. Its
+scores describe the harness with supplied responses. The default live mode
+uses the provider configured by `LLM_PROVIDER`, `LLM_MODEL`, and the provider
+key. Both modes prepare each case's resources in an isolated validation
+transaction that rolls back afterward. Strategy non-degradation remains
+unmeasured. Set `PUBLISH_OUTPUT_DIR` to change the default `publication/`
+destination.
 
 ```bash
 docker compose up -d
 uv run python -m coe.cli db migrate
 uv run python -m coe.cli import mk01
+uv run python -m coe.cli import hutter --path data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt
+uv run python -m coe.cli import gass
 uv run python -m coe.cli scenario build --name factory_demo_01 --seed 42
 uv run python -m coe.cli solve baseline --instance factory_demo_01
-uv run python -m coe.cli benchmark fidelity --corpus data/corpus/fidelity-seed42 --seed 42
-uv run python -m coe.cli benchmark e2e --corpus data/corpus/phase5-v1 --split evaluation --repeats 10 --seed 42 --client-mode scripted --evidence-check both --output recovery_replay.json
+uv run python -m coe.cli benchmark fidelity --corpus data/corpus/fidelity-seed42 --seed 42 --client-mode scripted
+uv run python -m coe.cli benchmark e2e --corpus data/corpus/phase5-v1 --split evaluation --repeats 10 --seed 42 --client-mode scripted --evidence-check both --output recovery_replay_authored.json
+uv run python -m coe.cli benchmark e2e --corpus data/corpus/fidelity-seed42 --repeats 1 --seed 17 --client-mode scripted --evidence-check off --case-limit 1 --solve-budget 10 --output recovery_replay_factory.json
 uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmark --fixture tests/fixtures/quantum/micro_instance.json --out quantum_benchmark.json
-uv run python -m coe.cli benchmark publish --replay recovery_replay.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
+uv run python -m coe.cli benchmark publish --replay recovery_replay_authored.json --replay recovery_replay_factory.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
 ```
 
 Run the optional studies when their evidence is needed.

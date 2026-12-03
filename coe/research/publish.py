@@ -225,6 +225,15 @@ def _optional_rows(name, data):
             row_timings.append(timing)
     by_key = _index(row_timings, fields, "timing")
     _require(by_key.keys() <= results.keys(), "repair timing key has no matching result")
+    full_reference_keys = {(key[0], "full_recovery", None, "full_cp_sat", None, None)
+                           for key in results}
+    restricted_reference_keys = {(*key[:3], "restricted_cp_sat", None, None)
+                                 for key in results if key[1] != "full_recovery"}
+    for kind, keys in (("full_reference", full_reference_keys),
+                       ("restricted_reference", restricted_reference_keys)):
+        for key in sorted(keys, key=str):
+            _require(key in by_key and by_key[key].get("kind") == kind, f"missing {kind} timing for {key}")
+            _finite(by_key[key].get("solve_seconds"), f"{kind} solve_seconds")
     shared_by_key = _index(shared, ("case_id", "policy", "ceiling", "kind"), "shared timing")
     neighborhoods = {key[:3] for key in results}
     _require(all(key[:3] in neighborhoods for key in shared_by_key),
@@ -387,15 +396,20 @@ def _benchmark_commands(inputs, sidecar):
     recipe = _recipe(info)
     settings = info["settings"] or {}
     command = None
-    if recipe.get("corpus_path") and all(settings.get(key) is not None for key in
-                                         ("seed", "solve_budget_seconds", "llm_provider", "llm_model",
-                                          "llm_temperature", "translation_accuracy")):
-        env = {"LLM_PROVIDER": settings["llm_provider"], "LLM_MODEL": settings["llm_model"],
-               "LLM_TEMPERATURE": settings["llm_temperature"],
-               "BENCHMARK_TRANSLATION_ACCURACY": settings["translation_accuracy"],
+    mode = settings.get("client_mode", "live")
+    llm_keys = ("llm_provider", "llm_model", "llm_temperature")
+    scripted = mode == "scripted" and recipe.get("scripted_fixture") == "corpus-truth-v1"
+    live = mode == "live" and all(settings.get(key) is not None for key in llm_keys)
+    if (recipe.get("corpus_path") and (scripted or live)
+            and all(settings.get(key) is not None for key in
+                    ("seed", "solve_budget_seconds", "translation_accuracy"))):
+        env = {"BENCHMARK_TRANSLATION_ACCURACY": settings["translation_accuracy"],
                "SOLVER_TIME_LIMIT_SECONDS": settings["solve_budget_seconds"]}
+        if live:
+            env.update({key.upper(): settings[key] for key in llm_keys})
         command = shlex.join(["env", *(f"{key}={value}" for key, value in env.items()), *_CLI, "benchmark",
-                              "fidelity", "--corpus", recipe["corpus_path"], "--seed", str(settings["seed"])])
+                              "fidelity", "--corpus", recipe["corpus_path"], "--seed", str(settings["seed"]),
+                              "--client-mode", mode])
         needs_db = True
     add("fidelity", info, "benchmark_report.json", command)
 
@@ -435,6 +449,9 @@ def _benchmark_commands(inputs, sidecar):
     if needs_db:
         commands[:0] = ["docker compose up -d", shlex.join([*_CLI, "db", "migrate"]),
                         shlex.join([*_CLI, "import", "mk01"]),
+                        shlex.join([*_CLI, "import", "hutter", "--path",
+                                    "data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt"]),
+                        shlex.join([*_CLI, "import", "gass"]),
                         shlex.join([*_CLI, "scenario", "build", "--name", "factory_demo_01", "--seed", "42"]),
                         shlex.join([*_CLI, "solve", "baseline", "--instance", "factory_demo_01"])]
     publish_args = [*_CLI, "benchmark", "publish"]
@@ -478,8 +495,11 @@ def publish(*, replay: Path | list[Path], fidelity: Path, quantum: Path, output:
             info = _input_info(path, data, raw, supplied)
             if name == "fidelity":
                 rows = _fidelity_rows(data)
+                evidence = {"client_mode": (info["settings"] or {}).get("client_mode"),
+                            "fixture_provenance": info["fixture_provenance"]}
                 outputs["fidelity_metrics.csv"] = _csv(
-                    ("metric", "scope", "value", "measured", "excluded_baseline_infeasible"), rows)
+                    ("metric", "scope", "value", "measured", "excluded_baseline_infeasible", *evidence),
+                    [{**row, **evidence} for row in rows])
             elif name == "quantum":
                 rows, reference = _quantum_rows(data, Path(_FIXTURE))
                 info.update(settings=data["results"]["settings"], determinism_hash=data.get("determinism_hash"))

@@ -2,6 +2,7 @@
 import json
 import random
 from pathlib import Path
+from uuid import uuid4
 
 _MACHINE_CASES = [
     ("MC-04 gearbox seized mid-shift, sparks everywhere",
@@ -99,26 +100,53 @@ def generate_corpus(seed: int, out_dir: Path) -> Path:
     return out_dir
 
 
-def materialize_case(case: dict, instance_name: str) -> None:
-    """Create Instance + referenced Machine/Worker/Material rows (layer 3)."""
+def materialize_case(case: dict, instance_name: str, *, session=None) -> None:
+    """Create the referenced resources for layer-3 validation."""
     from coe.db.models.fjsp import Machine
     from coe.db.models.materials import Material
     from coe.db.models.provenance import Instance
     from coe.db.models.workers import Worker
     from coe.db.session import session_scope
 
-    res = case["resources"]
-    with session_scope() as session:
-        inst = Instance(name=instance_name, source_name="synthetic-bench")
-        session.add(inst)
-        session.flush()
-        for m in res["machines"]:
-            session.add(Machine(instance_id=inst.id, name=m))
-        for w in res["workers"]:
-            session.add(Worker(instance_id=inst.id, name=w))
-        for sku, stock in res["stock"].items():
-            session.add(Material(instance_id=inst.id, sku=sku,
-                                 initial_stock=stock))
+    if session is None:
+        with session_scope() as session:
+            materialize_case(case, instance_name, session=session)
+        return
+
+    resources = case["resources"]
+    instance = Instance(name=instance_name, source_name="synthetic-bench")
+    session.add(instance)
+    session.flush()
+    session.add_all(Machine(instance_id=instance.id, name=name) for name in resources["machines"])
+    session.add_all(Worker(instance_id=instance.id, name=name) for name in resources["workers"])
+    session.add_all(Material(instance_id=instance.id, sku=sku, initial_stock=stock)
+                    for sku, stock in resources["stock"].items())
+    session.flush()
+
+
+def _load_cases(corpus_dir: Path) -> list[dict]:
+    return [json.loads(line) for line in (corpus_dir / "corpus.jsonl").read_text().splitlines()]
+
+
+class ScriptedFidelityClient:
+    """Echo authored corpus records to exercise the fidelity harness offline."""
+
+    fixture_id = "corpus-truth-v1"
+
+    def __init__(self, corpus_dir: Path):
+        cases = _load_cases(corpus_dir)
+        self._records = {case["narrative"]: case["ground_truth"] for case in cases}
+        if not cases or len(self._records) != len(cases):
+            raise ValueError("scripted fidelity requires a nonempty corpus with unique narratives")
+
+    def complete(self, *, system: str, user: str) -> str:
+        if system == "translate":
+            return json.dumps(self._records[user])
+        if system == "strategy":
+            return '{"candidates": [], "final": true}'
+        if system == "explain":
+            return "Scripted explanation."
+        raise ValueError(f"unsupported scripted fidelity role: {system}")
 
 
 _FIELD_BY_KIND = {"MACHINE": "machine_id", "WORKER": "worker_id",
@@ -181,7 +209,7 @@ def _strategy_compare(case: dict, candidates: list, strategy_solver) -> str:
 
 def run_fidelity(corpus_dir: Path, *, client,
                  strategy_solver=None,
-                 solve_budget_seconds: int = 30) -> dict:
+                 solve_budget_seconds: int = 30, prepare_cases: bool = False) -> dict:
     """§8 fidelity run. Translation + strategy + explain legs share ONE
     pass so the scripted-client response stream stays per-case interleaved
     (three asks per case, mirroring the three AI roles).
@@ -192,13 +220,15 @@ def run_fidelity(corpus_dir: Path, *, client,
     neutral non-degradation default with strategy.measured=false while
     validity stays measured).
     """
-    from coe.agents.records import parse_disruption_record, \
-        validate_record_fields
+    from sqlalchemy.orm import Session
+
+    from coe.agents.records import parse_disruption_record, validate_record_fields
     from coe.config import get_settings
+    from coe.db.session import make_engine
 
     s = get_settings()
-    cases = [json.loads(x) for x in
-             (Path(corpus_dir) / "corpus.jsonl").read_text().splitlines()]
+    cases = _load_cases(Path(corpus_dir))
+    engine = make_engine()
 
     per_kind: dict[str, list] = {}
     case_rows = []
@@ -208,22 +238,21 @@ def run_fidelity(corpus_dir: Path, *, client,
         inst = f"bench-{case['case_id']}"
         truth = dict(case["ground_truth"], instance_id=inst)
         raw = client.complete(system="translate", user=case["narrative"])
-        try:
-            data = json.loads(raw)
-            # §4.1 layer 2: instance binding is harness-authoritative —
-            # ground truth carries instance_id "" and the harness fills it,
-            # exactly as the CLI value overrides any LLM-authored binding.
-            data["instance_id"] = inst
-            got = parse_disruption_record(data).model_dump()
-            from coe.db.session import make_engine
-            from sqlalchemy.orm import Session
-
-            with Session(make_engine()) as session:
-                validate_record_fields(got, session=session,
-                                       instance_name=inst)
-            passed = True
-        except Exception:
-            got, passed = {}, False
+        # Each prepared case exists only inside this validation transaction.
+        # Closing the session rolls back its rows on success and on failure.
+        with Session(engine) as session:
+            if prepare_cases:
+                inst = f"bench-fidelity-{uuid4().hex}"
+                materialize_case(case, inst, session=session)
+            try:
+                data = json.loads(raw)
+                # The harness binds the translated disruption to its case.
+                data["instance_id"] = inst
+                got = parse_disruption_record(data).model_dump()
+                validate_record_fields(got, session=session, instance_name=inst)
+                passed = True
+            except Exception:
+                got, passed = {}, False
         hits, total = _field_matches(case["kind"], got, truth)
         row = {"case_id": case["case_id"], "kind": case["kind"],
                "field_hits": hits, "field_total": total,
@@ -244,7 +273,7 @@ def run_fidelity(corpus_dir: Path, *, client,
 
         # --- explain ask (AI role 3; prose not scored in §8 v1) --------
         client.complete(system="explain",
-                        user=json.dumps({"instance": inst,
+                        user=json.dumps({"instance": truth["instance_id"],
                                          "narrative": case["narrative"]},
                                         sort_keys=True))
 

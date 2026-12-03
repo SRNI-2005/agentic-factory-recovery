@@ -262,31 +262,44 @@ def _corpus_provenance(corpus: Path, filename: str) -> dict:
 
 
 def _run_benchmark(args, client=None) -> None:
+    from coe.agents.benchmark import ScriptedFidelityClient, run_fidelity, write_report
     from coe.config import get_settings
-
-    if client is None:
-        from coe.agents.llm_client import make_llm_client
-
-        client = make_llm_client()
-    from coe.agents.benchmark import run_fidelity, write_report
     from coe.research.provenance import measurement_environment
 
     s = get_settings()
     seed = args.seed if args.seed is not None else s.default_seed
     corpus = Path(args.corpus)
     provenance = _corpus_provenance(corpus, "corpus.jsonl")
-    report = run_fidelity(corpus, client=client,
+    if client is None:
+        if args.client_mode == "scripted":
+            client = ScriptedFidelityClient(corpus)
+        else:
+            from coe.agents.llm_client import make_llm_client
+
+            client = make_llm_client()
+    report = run_fidelity(corpus, client=client, prepare_cases=True,
                           solve_budget_seconds=s.solver_time_limit_seconds)
+    if isinstance(client, ScriptedFidelityClient):
+        provenance["scripted_fixture"] = client.fixture_id
+        report["fixture_provenance"] = (
+            "Scripted corpus-truth-v1 fixture using authored answers. "
+            "Scores describe harness validation using supplied responses."
+        )
+    if not report["strategy"]["measured"]:
+        report["strategy"]["non_degradation_rate"] = None
     report["provenance"] = provenance
     report["environment"] = measurement_environment("ortools", "langgraph", "sqlalchemy",
                                                      "langchain-openai", "langchain-google-genai")
-    report["settings"] = {"seed": seed, "solve_budget_seconds": s.solver_time_limit_seconds,
-                          "llm_provider": s.llm_provider, "llm_model": s.llm_model,
-                          "llm_temperature": s.llm_temperature,
+    live = args.client_mode == "live"
+    report["settings"] = {"client_mode": args.client_mode, "seed": seed,
+                          "solve_budget_seconds": s.solver_time_limit_seconds,
+                          "llm_provider": s.llm_provider if live else None,
+                          "llm_model": s.llm_model if live else None,
+                          "llm_temperature": s.llm_temperature if live else None,
                           "translation_accuracy": s.benchmark_translation_accuracy}
     write_report(report, Path("benchmark_report.json"))
     agg = report["translation"]["aggregate"]
-    print(f"fidelity seed={seed} "
+    print(f"fidelity client_mode={args.client_mode} seed={seed} "
           f"pass={agg['corpus_pass_rate']:.3f} "
           f"exact={agg['exact_match_rate']:.3f} "
           f"threshold={'MET' if report['threshold_met'] else 'MISS'} "
@@ -646,6 +659,8 @@ def build_parser() -> argparse.ArgumentParser:
     bf = bm_sub.add_parser("fidelity")
     bf.add_argument("--corpus", required=True)
     bf.add_argument("--seed", type=int, default=None)
+    bf.add_argument("--client-mode", choices=("live", "scripted"), default="live",
+                    help="scripted uses authored corpus answers to verify the harness")
     bc = bm_sub.add_parser("clarification",
                            help="offline simulated clarification policy comparison")
     bc.add_argument("--corpus", required=True)

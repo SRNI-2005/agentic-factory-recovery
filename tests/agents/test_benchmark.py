@@ -88,3 +88,52 @@ def test_translation_metrics_zero_on_garbage(clean_db, tmp_path):
     assert st["measured"] is False
     assert st["non_degradation_rate"] == 1.0   # neutral default
     assert report["threshold_met"] is False
+
+
+def test_scripted_fidelity_cli_prepares_and_rolls_back_cases(clean_db, tmp_path, monkeypatch):
+    from sqlalchemy import select
+
+    from coe.agents.benchmark import ScriptedFidelityClient, generate_corpus
+    from coe.cli import _run_benchmark, build_parser
+    from coe.db.models.provenance import Instance
+    from coe.db.session import session_scope
+
+    def unexpected_provider():
+        pytest.fail("scripted fidelity constructed a provider")
+
+    monkeypatch.setattr("coe.agents.llm_client.make_llm_client", unexpected_provider)
+    corpus = generate_corpus(42, tmp_path / "corpus")
+    monkeypatch.chdir(tmp_path)
+    with session_scope() as session:
+        session.add(Instance(name="bench-case-00", source_name="unrelated"))
+
+    parser = build_parser()
+    legacy = parser.parse_args(["benchmark", "fidelity", "--corpus", str(corpus)])
+    assert legacy.client_mode == "live"
+    args = parser.parse_args(["benchmark", "fidelity", "--corpus", str(corpus),
+                              "--client-mode", "scripted", "--seed", "42"])
+    _run_benchmark(args)
+    first = json.loads((tmp_path / "benchmark_report.json").read_text())
+    _run_benchmark(args)
+    second = json.loads((tmp_path / "benchmark_report.json").read_text())
+
+    assert first["translation"]["aggregate"] == {"corpus_pass_rate": 1.0, "exact_match_rate": 1.0}
+    assert first["strategy"]["measured"] is False
+    assert first["strategy"]["non_degradation_rate"] is None
+    assert first["provenance"]["scripted_fixture"] == "corpus-truth-v1"
+    assert first["settings"]["client_mode"] == "scripted"
+    assert first["fixture_provenance"] == second["fixture_provenance"]
+    assert first["cases"] == second["cases"]
+    with session_scope() as session:
+        assert session.execute(select(Instance.name, Instance.source_name)).all() == [("bench-case-00", "unrelated")]
+
+    class InterruptedClient(ScriptedFidelityClient):
+        def complete(self, *, system, user):
+            if system == "explain":
+                raise RuntimeError("benchmark interrupted")
+            return super().complete(system=system, user=user)
+
+    with pytest.raises(RuntimeError, match="benchmark interrupted"):
+        _run_benchmark(legacy, client=InterruptedClient(corpus))
+    with session_scope() as session:
+        assert session.execute(select(Instance.name, Instance.source_name)).all() == [("bench-case-00", "unrelated")]
