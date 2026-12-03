@@ -15,6 +15,7 @@ _QUESTIONS = {
     "end": "When is the disruption expected to end?",
     "estimated_downtime": "How long is the downtime expected to last?",
     "estimated_absence": "How long is the absence expected to last?",
+    "event_type": "What happened to the resource?",
     "quantity": "What quantity was lost or restocked?",
 }
 _REQUIRED = {
@@ -27,7 +28,7 @@ _REQUIRED = {
 @dataclass(frozen=True)
 class EvidenceDecision:
     accepted: bool
-    sources: dict[str, int]
+    sources: dict[str, str | int]
     missing_fields: tuple[str, ...] = ()
     conflicting_fields: tuple[str, ...] = ()
     question: str | None = None
@@ -47,7 +48,8 @@ def check_evidence(
     conflicts = []
     sources = {}
     for key in critical:
-        values = [(index, observation[key]) for index, observation in enumerate(observations)
+        values = [(observation.get("source_id", index), observation[key])
+                  for index, observation in enumerate(observations)
                   if observation.get(key) is not None]
         if not values:
             missing.append(key)

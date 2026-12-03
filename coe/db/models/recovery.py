@@ -15,7 +15,7 @@ class RecoveryRun(Base):
         CheckConstraint(
             "status IN ('TRANSLATION_FAILED','SOLVE_INFEASIBLE',"
             "'GATE_FAILED','VERIFIER_ROLLBACK','COMMITTED',"
-            "'STREAMING_ERROR')",
+            "'STREAMING_ERROR','RESTORATION_APPLIED')",
             name="run_status"),
     )
 

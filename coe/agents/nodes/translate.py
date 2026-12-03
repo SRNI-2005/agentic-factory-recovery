@@ -148,7 +148,8 @@ def _instance_row(session, name):
 
 
 def run_translate(state: RecoveryState, *, client,
-                  max_retries: int | None = None) -> RecoveryState:
+                  max_retries: int | None = None,
+                  record_parser=None, prompt_addendum: str = "") -> RecoveryState:
     settings = get_settings()
     retries = (settings.llm_max_retries if max_retries is None
                else max_retries)
@@ -163,7 +164,7 @@ def run_translate(state: RecoveryState, *, client,
                 state.narrative, state.instance_name, clock,
                 valid_ids=valid_ids)
             try:
-                raw = client.complete(system=system, user=user + feedback)
+                raw = client.complete(system=system + prompt_addendum, user=user + feedback)
             except Exception as exc:      # client transport failure
                 feedback = (f"\n\nDelivery to the model failed: {exc}. "
                             f"Try again.")
@@ -173,7 +174,8 @@ def run_translate(state: RecoveryState, *, client,
                 if "error" in data and len(data) == 1:
                     raise RecordValidationError(
                         f"translator refused: {data['error']}")
-                record = parse_disruption_record(data).model_dump()
+                record = (record_parser(data) if record_parser is not None
+                          else parse_disruption_record(data).model_dump())
                 record = validate_record_fields(
                     record, session=session,
                     instance_name=state.instance_name)

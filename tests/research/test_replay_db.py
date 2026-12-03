@@ -108,6 +108,14 @@ def test_run_replay_executes_authored_case_on_a_fresh_database_clone(clean_db, t
     corpus = Path(__file__).parents[2] / "data/corpus/phase5-v1"
     case = next(c for c in load_cases(corpus, split="development")
                 if c.case_id == "smoke-m3-m2")
+    # Make M3 uniquely fastest while ensuring the chosen operation would
+    # overlap the true window if the translated M2 outage were trusted.
+    operation, = case.snapshot.operations
+    alternatives = tuple(alt.model_copy(update={"processing_time": 5 if alt.machine_id == "M3" else 15})
+                         for alt in operation.alternatives)
+    operation = operation.model_copy(update={"release": 5, "alternatives": alternatives})
+    case = case.model_copy(update={"snapshot": case.snapshot.model_copy(
+        update={"operations": (operation,)})})
     output = run_replay((case,), repeats=1, seed=17, client_mode="scripted",
         output=tmp_path / "recovery_replay.json", adapter=DatabaseReplayAdapter())
     attempts = json.loads(output.read_text())["attempts"]
@@ -117,7 +125,136 @@ def test_run_replay_executes_authored_case_on_a_fresh_database_clone(clean_db, t
     assert all(row["internal_gate"] is True for row in attempts)
     assert next(row for row in attempts if row["policy"] == "structured")[
         "independent_valid"] is True
+    wrong = next(row for row in attempts if row["policy"] == "llm_translation")
+    full = next(row for row in attempts if row["policy"] == "full_llm")
+    assert wrong["independent_valid"] is False, attempts
+    assert wrong["translated"]["machine_id"] == "M2"
+    assert full["weighted_tardiness"] > wrong["weighted_tardiness"]
+    assert full["strategy_verdicts"][0]["verdict"] == "VALID"
     assert all(row["independent_valid"] is not None for row in attempts)
     assert all(row["solver_calls"] == 1 for row in attempts)
     assert all(any(t["node"] == "solve_node" for t in row["node_timings"])
                for row in attempts)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_rejected_draft_persists_and_never_ingests(clean_db, stream):
+    from coe.agents.graph import execute_recovery, execute_recovery_streaming
+    from coe.db.models.downtime import MachineDowntimeWindow
+    from coe.db.models.recovery import RecoveryRun
+    from coe.db.session import session_scope
+    from tests.agents.worlds import build_g_world
+    from tests.fixtures.llm.fake_client import FakeLLMClient
+
+    build_g_world(clean_db)
+    record = {"kind": "MACHINE", "instance_id": "g-world", "machine_id": "M1",
+              "event_type": "FAILURE", "occurred_at": 0, "severity": "HIGH",
+              "estimated_downtime": 10, "narrative_excerpt": "M1 failed"}
+    runner = execute_recovery_streaming if stream else execute_recovery
+    result = runner("g-world", trigger="CLI", record=record, source_message_id="held",
+                    reference_clock=0, client=FakeLLMClient([]), pre_ingest=lambda _: False)
+    if stream:
+        result = list(result)[-1]
+    assert result["status"] == "TRANSLATION_FAILED"
+    with session_scope() as session:
+        run = session.get(RecoveryRun, result["run_id"])
+        assert run.disruption_record_json["evidence_hold"] is True
+        assert "pre_ingest" in [row["node"] for row in run.node_timings_json]
+        assert session.query(MachineDowntimeWindow).count() == 0
+
+
+@pytest.mark.parametrize("evidence_enabled", [False, True])
+def test_replay_applies_effective_material_deltas_and_uses_real_draft(clean_db, evidence_enabled):
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-material-loss")
+    adapter = DatabaseReplayAdapter()
+    rows = adapter.run_trajectory(case, policy="llm_translation", repeat=0, seed=17,
+                                  evidence_enabled=evidence_enabled)
+    lost, receipt = rows
+    assert lost["translated"]["quantity"] == 2, rows
+    assert lost["physical_events"] == [{"event_type": "MATERIAL_SHORTAGE", "sku": "RESIN",
+                                        "quantity": 2, "effective_minute": 3}]
+    assert receipt["clock_minute"] == 6
+    assert receipt["physical_events"] == [{"event_type": "MATERIAL_RESTOCK", "sku": "RESIN",
+                                           "quantity": 2, "effective_minute": 12}]
+    assert receipt["compiled_inventory"]["material_receipts"] == [
+        {"sku": "RESIN", "quantity": 2, "available_at": 12}]
+    assert all(row["solver_configuration"]["random_seed"] == 17 for row in rows)
+    if evidence_enabled:
+        assert lost["evidence"]["sources"]["quantity"] == case.public_case.observations[0].observation_id
+        assert receipt["evidence"]["sources"]["occurred_at"] == f"report:{receipt['variant_id']}"
+
+
+def test_evidence_conflict_prevents_loss_and_later_same_minute_report_is_processed(clean_db):
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-material-loss")
+    loss, receipt = case.public_case.observations
+    public = case.public_case.model_copy(update={"observations": (
+        loss.model_copy(update={"quantity": 4}), receipt.model_copy(update={"reveal_at": 3}))})
+    case = case.model_copy(update={"public_case": public})
+    lost, restocked = DatabaseReplayAdapter().run_trajectory(
+        case, policy="llm_translation", repeat=0, seed=17, evidence_enabled=True)
+    assert lost["outcome"] == "CLARIFICATION"
+    assert lost["evidence"]["conflicting_fields"] == ("quantity",)
+    assert lost["physical_events"] == []
+    assert lost["solver_calls"] == 0
+    assert restocked["physical_events"][0]["effective_minute"] == 12
+
+
+@pytest.mark.parametrize("evidence_enabled", [False, True])
+def test_structured_truth_replays_unreported_restoration(clean_db, evidence_enabled):
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-small-restock")
+    rows = DatabaseReplayAdapter().run_trajectory(case, policy="structured", repeat=0, seed=17,
+                                                  evidence_enabled=evidence_enabled)
+    assert [row["event_id"] for row in rows] == [event.event_id for event in case.events]
+    restored = rows[-1]
+    assert restored["outcome"] == "RESTORATION_APPLIED", rows
+    assert restored["physical_events"][0]["effective_minute"] == 12
+    assert restored["physical_events"][0]["resource_id"] == "M1"
+    assert restored["observation_id"] is None
+    assert restored["solver_calls"] == 0
+    assert restored["recovery_eligible"] is False
+
+
+@pytest.mark.parametrize("evidence_enabled", [False, True])
+def test_restoration_respects_conflicting_same_report_evidence(clean_db, evidence_enabled):
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import DatabaseReplayAdapter
+
+    case = next(case for case in load_cases(Path("data/corpus/phase5-v1"), split="evaluation")
+                if case.case_id == "eval-ambiguity-restoration")
+    *earlier, restoration = case.public_case.observations
+    public = case.public_case.model_copy(update={"observations": (
+        *earlier, restoration.model_copy(update={"resource_id": "M2"}))})
+    case = case.model_copy(update={"public_case": public})
+    rows = DatabaseReplayAdapter().run_trajectory(case, policy="llm_translation", repeat=0, seed=17,
+                                                  evidence_enabled=evidence_enabled)
+    restored = rows[-1]
+    assert restored["translated"]["machine_id"] == "M1", rows
+    assert restored["recovery_eligible"] is False
+    if evidence_enabled:
+        assert restored["outcome"] == "CLARIFICATION"
+        assert restored["evidence"]["conflicting_fields"] == ("machine_id",)
+        assert restored["physical_events"] == []
+    else:
+        assert restored["outcome"] == "RESTORATION_APPLIED"
+        assert restored["physical_events"][0]["resource_id"] == "M1"
+        assert restored["physical_events"][0]["windows_closed"] == 1

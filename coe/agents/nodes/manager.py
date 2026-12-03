@@ -36,8 +36,14 @@ def _latest_verdicts(state: RecoveryState) -> dict:
     return latest
 
 
-def run_manager_compile(state: RecoveryState) -> RecoveryState:
+def run_manager_compile(state: RecoveryState, *, solver_options=None,
+                        inventory_losses=(), use_event_windows=False,
+                        initial_families=None) -> RecoveryState:
     s = get_settings()
+    solver = {"time_limit_seconds": s.solver_time_limit_seconds,
+              "random_seed": s.solver_random_seed,
+              "num_search_workers": s.solver_num_search_workers,
+              **(solver_options or {})}
     with _session() as session:
         from coe.db.models.provenance import Instance
 
@@ -46,19 +52,17 @@ def run_manager_compile(state: RecoveryState) -> RecoveryState:
 
         rec = state.disruption_record or {}
         failed = ((rec["machine_id"],)
-                  if rec.get("kind") == "MACHINE" else ())
+                  if rec.get("kind") == "MACHINE" and not use_event_windows else ())
 
         try:
             payload = build_payload(
                 session, instance_row=inst,
                 alpha=s.solver_alpha_weight, beta=s.solver_beta_weight,
-                time_limit_seconds=s.solver_time_limit_seconds,
-                random_seed=s.solver_random_seed,
-                num_search_workers=s.solver_num_search_workers,
                 normalize_objectives=s.solver_normalize_objectives,
                 schedule_type="RECOVERY",
                 now=state.reference_clock,
-                failed_machine_names=failed)
+                failed_machine_names=failed, **solver,
+                **({"inventory_losses": inventory_losses} if inventory_losses else {}))
         except ValueError as exc:
             if "active schedule" in str(exc):
                 raise NoBaselineError(
@@ -66,6 +70,9 @@ def run_manager_compile(state: RecoveryState) -> RecoveryState:
                     "`solve baseline` before recovering (§4.4)") from exc
             raise
 
+    if initial_families:
+        payload["machine_initial_families"].update(
+            (key, value) for key, value in initial_families.items() if key in payload["machines"])
     payload.pop("job_tardiness_weights", None)     # ordering contract §6.1
 
     latest = _latest_verdicts(state)

@@ -41,7 +41,7 @@ def test_run_replay_keeps_failed_and_clarification_attempts_and_independent_verd
     from coe.research.replay import run_replay
 
     class FakeAdapter:
-        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled):
+        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled, client_mode):
             return [
                 {"event_id": "e1", "outcome": "COMMITTED", "internal_gate": True,
                  "independent_valid": False, "node_timings": {"solve_node": 0.2}},
@@ -158,7 +158,7 @@ def test_run_replay_pairs_evidence_on_and_off_with_shared_policy_seed(tmp_path):
 
     calls = []
     class RecordingAdapter:
-        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled):
+        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled, client_mode):
             calls.append((policy, seed, evidence_enabled))
             return [{"event_id": "e", "outcome": "NOOP"}]
 
@@ -176,7 +176,7 @@ def test_paired_output_reports_case_level_metric_differences(tmp_path):
     from coe.research.replay import run_replay
 
     class Metrics:
-        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled):
+        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled, client_mode):
             return [{"event_id": "e", "outcome": "COMMITTED",
                      "weighted_tardiness": 4 if policy == "structured" else 9,
                      "deferred_count": 0, "operations_moved": 1,
@@ -188,3 +188,66 @@ def test_paired_output_reports_case_level_metric_differences(tmp_path):
     pair, = json.loads(output.read_text())["paired"]
     assert pair["underlying_case_id"] == "u"
     assert pair["differences_vs_structured"]["weighted_tardiness"]["llm_translation"] == 5
+
+
+def test_evidence_reports_stable_source_ids():
+    decision = check_evidence(
+        {"kind": "MATERIAL", "material_sku": "RESIN", "occurred_at": 12, "quantity": 2},
+        [{"source_id": "obs-2", "material_sku": "RESIN", "occurred_at": 12, "quantity": 2}],
+    )
+    assert decision.sources == dict.fromkeys(("material_sku", "occurred_at", "quantity"), "obs-2")
+
+
+def test_replay_never_reconstructs_future_setup_from_incumbent():
+    from pathlib import Path
+
+    from coe.research.cases import load_cases
+    from coe.research.replay_db import _normalize_schedule
+
+    case = load_cases(Path("data/corpus/phase5-v1"), split="development")[0]
+    old, = case.snapshot.assignments
+    old = old.model_copy(update={"setup_start": old.start - 2, "setup_time": 2})
+    row = old.model_copy(update={"operation_id": f"{old.job_id}:0",
+                                 "setup_start": old.start, "setup_time": 0})
+    normalized, = _normalize_schedule(case, [row], [old], 0)
+    assert normalized.setup_time == 0
+
+
+def test_paired_replay_retains_variants_and_case_balances_evidence_effect(tmp_path):
+    import json
+
+    from coe.research.replay import run_replay
+
+    class VariantReplay:
+        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled, client_mode):
+            variants = ("v1", "v2", "v3") if case["case_id"] == "many" else ("v1",)
+            wrong = case["case_id"] == "many" and policy != "structured"
+            return [{"event_id": f"{policy}-event", "match_id": "e", "variant_id": variant,
+                     "outcome": "CLARIFICATION" if wrong and evidence_enabled else "COMMITTED",
+                     "internal_gate": True, "independent_valid": not wrong}
+                    for variant in variants]
+
+    output = run_replay([{"case_id": "many"}, {"case_id": "one"}], repeats=1, seed=17,
+        client_mode="scripted", output=tmp_path / "replay.json", adapter=VariantReplay(),
+        policies=("structured", "llm_translation"), evidence_modes=(False, True))
+    result = json.loads(output.read_text())
+    assert len(result["paired"]) == 8
+    assert all(set(pair["outcomes"]) == {"structured", "llm_translation"} for pair in result["paired"])
+    estimate = next(row for row in result["evidence_effect_by_case"]
+                    if row["policy"] == "llm_translation" and row["metric"] == "incorrect_commits_prevented")
+    assert estimate["case_means"] == {"many": 1, "one": 0}
+    assert estimate["mean_difference"] == .5
+    assert estimate["bootstrap_95"] == [0, 1]
+
+
+def test_live_mode_is_explicit_and_marked_in_saved_timings(tmp_path):
+    from coe.research.replay import run_replay
+
+    class ModeRecorder:
+        def run_trajectory(self, case, *, policy, repeat, seed, evidence_enabled, client_mode):
+            assert client_mode == "live"
+            return [{"event_id": "e", "outcome": "COMMITTED", "wall_seconds": 1}]
+
+    output = run_replay([{"case_id": "c"}], repeats=1, seed=8, client_mode="live",
+                        output=tmp_path / "x.json", adapter=ModeRecorder())
+    assert output.with_name("latency_by_stage.csv").read_text().startswith("# client_mode=live\n")

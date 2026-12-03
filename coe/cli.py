@@ -278,17 +278,28 @@ def _run_benchmark(args, client=None) -> None:
 
 def _run_e2e_benchmark(args) -> None:
     """Run the Phase 5 paired replay without importing quantum code."""
-    if args.client_mode == "live":
-        raise SystemExit("live providers are disabled for this replay command")
+    from coe.agents.llm_client import require_llm_config
     from coe.config import get_settings
     from coe.research.cases import load_cases
     from coe.research.replay import DatabaseReplayAdapter, run_replay
+    from coe.research.replay_factory import FactoryReplayAdapter, load_fidelity_corpus
 
-    seed = get_settings().default_seed if args.seed is None else args.seed
-    cases = load_cases(Path(args.corpus), split=args.split)
+    settings = get_settings()
+    seed = settings.default_seed if args.seed is None else args.seed
+    corpus = Path(args.corpus)
+    if args.client_mode == "live":
+        require_llm_config(settings)
+    if (corpus / "manifest.json").is_file():
+        cases = load_cases(corpus, split=args.split)
+        adapter = DatabaseReplayAdapter(solve_budget=args.solve_budget or 60)
+    else:
+        cases = load_fidelity_corpus(corpus)
+        adapter = FactoryReplayAdapter(solve_budget=args.solve_budget or 180)
+    if args.case_limit is not None:
+        cases = cases[:args.case_limit]
     output = run_replay(
         cases, repeats=args.repeats, seed=seed, client_mode=args.client_mode,
-        output=Path(args.output), adapter=DatabaseReplayAdapter(),
+        output=Path(args.output), adapter=adapter,
         evidence_modes=((False, True) if args.evidence_check == "both"
                         else (args.evidence_check == "on",)),
     )
@@ -360,6 +371,13 @@ def _run_quantum(args) -> None:
         raise SystemExit(f"quantum command failed: {exc}") from exc
     except Exception as exc:
         raise SystemExit(f"quantum command failed: {exc}") from exc
+
+
+def _positive_integer(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
 
 
 def _positive_depth(value: str) -> int:
@@ -572,6 +590,10 @@ def build_parser() -> argparse.ArgumentParser:
                      default="scripted")
     be.add_argument("--evidence-check", choices=("off", "on", "both"),
                      default="both")
+    be.add_argument("--solve-budget", type=_positive_integer, default=None,
+                    help="fixed CP-SAT seconds per call (authored 60, factory 180)")
+    be.add_argument("--case-limit", type=_positive_integer, default=None,
+                    help="replay only this many cases in corpus order")
     be.add_argument("--output", default="recovery_replay.json")
 
     quantum = sub.add_parser("quantum", help="local quantum research benchmark")

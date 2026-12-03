@@ -701,6 +701,13 @@ def solve(payload: dict) -> dict:
 
     pending, frozen_echo = _split_ops(payload)
 
+    if payload.get("inventory_insolvent"):
+        ends_by_job = {j["job_id"]: o["frozen"]["end"] for j, o in frozen_echo}
+        mk = max(ends_by_job.values(), default=0)
+        return finish("INFEASIBLE",
+                      [echo_assignment(j, o) for j, o in frozen_echo],
+                      mk, terms_for(ends_by_job), max(mk, 1))
+
     # ---- short circuit: nothing pending ----
     if not pending:
         ends_by_job = {j["job_id"]: o["frozen"]["end"] for j, o in frozen_echo}

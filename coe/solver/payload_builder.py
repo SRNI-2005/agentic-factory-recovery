@@ -120,6 +120,7 @@ def build_payload(
     schedule_type: str = "BASELINE",
     now: int | None = None,                       # Part 3 seam — unused here
     failed_machine_names: tuple[str, ...] = (),   # Part 3 seam — unused here
+    inventory_losses=(),  # replay-only signed stock deltas, indexed by effective minute
 ):
     iid = instance_row.id
 
@@ -340,6 +341,10 @@ def build_payload(
         .order_by(Material.sku, MaterialReceipt.available_at,
                   MaterialReceipt.id).all()
     )
+    material_deltas = [
+        {"sku": sku, "quantity": receipt.quantity, "available_at": receipt.available_at}
+        for receipt, sku in receipt_rows
+    ] + list(inventory_losses)
     stock_by_sku = dict(
         session.query(Material.sku, Material.initial_stock)
         .filter(Material.instance_id == iid).order_by(Material.sku).all()
@@ -448,9 +453,7 @@ def build_payload(
     # ---- material gatekeeping + dead-end merge + single cascade ----
     blocks, mat_warnings = evaluate_materials(
         initial_stock=stock_by_sku,
-        receipts=[{"sku": sku, "quantity": r.quantity,
-                   "available_at": r.available_at}
-                  for r, sku in receipt_rows],
+        receipts=material_deltas,
         bom_by_op=bom_by_op,
         release_by_op=release_by_op,
     )
@@ -511,19 +514,13 @@ def build_payload(
                         consumed_by_sku[d["sku"]] = (
                             consumed_by_sku.get(d["sku"], 0) + d["quantity"])
     folded_by_sku: dict[str, int] = {}
-    if recovering and now_ is not None:
-        for r, sku in receipt_rows:
-            if r.available_at <= now_:
-                folded_by_sku[sku] = folded_by_sku.get(sku, 0) + r.quantity
-        all_receipts = [
-            {"sku": sku, "quantity": r.quantity, "available_at": r.available_at}
-            for r, sku in receipt_rows if r.available_at > now_
-        ]
-    else:
-        all_receipts = [
-            {"sku": sku, "quantity": r.quantity, "available_at": r.available_at}
-            for r, sku in receipt_rows
-        ]
+    all_receipts = []
+    for delta in material_deltas:
+        sku = delta["sku"]
+        if now_ is not None and delta["available_at"] <= now_:
+            folded_by_sku[sku] = folded_by_sku.get(sku, 0) + delta["quantity"]
+        else:
+            all_receipts.append(delta)
     all_receipts.sort(
         key=lambda d: (d["sku"], d["available_at"], d["quantity"]))
     materials_out = [
@@ -535,6 +532,21 @@ def build_payload(
                         if recovering and now_ is not None else 0)}
         for s in sorted(set(stock_by_sku) | set(folded_by_sku))
     ]
+
+    # Even without future consumption, signed updates cannot take a SKU
+    # below zero. Group simultaneous changes before testing the balance.
+    loss_skus = {delta["sku"] for delta in inventory_losses}
+    balances = {row["sku"]: row["capacity"] for row in materials_out
+                if row["sku"] in loss_skus}
+    grouped_deltas = {}
+    for delta in all_receipts:
+        if delta["sku"] in balances:
+            key = (delta["available_at"], delta["sku"])
+            grouped_deltas[key] = grouped_deltas.get(key, 0) + delta["quantity"]
+    insolvent = any(balance < 0 for balance in balances.values())
+    for (_, sku), delta in sorted(grouped_deltas.items()):
+        balances[sku] += delta
+        insolvent |= balances[sku] < 0
 
     # ---- initial family seeding from the active snapshot ----
     machine_initial_families: dict[str, str] = {}
@@ -591,6 +603,8 @@ def build_payload(
         "blocked_operations": blocked_operations,
         "suspended_jobs": suspended_names,
     }
+    if insolvent:
+        payload["inventory_insolvent"] = True
     weights = derive_tardiness_weights(payload_jobs, beta)
     if weights is not None:
         payload["job_tardiness_weights"] = weights

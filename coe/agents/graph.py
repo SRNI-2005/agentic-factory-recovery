@@ -43,15 +43,17 @@ def _ingest_node(state: RecoveryState) -> RecoveryState:
     return run_ingest(state)
 
 
-def make_solve_node():
+def make_solve_node(*, fixed_budget=None, record_solve=None):
     def _node(state: RecoveryState) -> RecoveryState:
         from coe.cli import _recovery_floor
 
         payload = dict(state.compiled_payload)
         cfg = dict(payload["config"])
-        cfg["time_limit_seconds"] = _recovery_floor(
-            cfg["time_limit_seconds"])
+        cfg["time_limit_seconds"] = (fixed_budget if fixed_budget is not None
+                                     else _recovery_floor(cfg["time_limit_seconds"]))
         payload["config"] = cfg
+        if record_solve is not None:
+            record_solve(cfg.copy())
         solution = _solve_for_test(payload)
 
         update = {"solution": solution, "compiled_payload": payload}
@@ -113,6 +115,8 @@ def make_pre_ingest_node(check):
     """Run an optional replay policy check after translation, before writes."""
     def _node(state: RecoveryState) -> RecoveryState:
         decision = check(state)
+        if isinstance(decision, RecoveryState):
+            return decision
         accepted = getattr(decision, "accepted", decision)
         return state.model_copy(update={"ingest_allowed": bool(accepted)})
 
@@ -129,14 +133,21 @@ def build_graph(client, *, max_retries: int | None = None,
     translation_client = options.get("translation_client", client)
     strategy_client = options.get("strategy_client", client)
 
+    def ingest_node(state):
+        result = _ingest_node(state)
+        if options.get("after_ingest") is not None:
+            options["after_ingest"](result)
+        return result
+
     def translate_node(state):
         return run_translate(state, client=translation_client,
-                             max_retries=max_retries)
+                             max_retries=max_retries,
+                             **options.get("translation_options", {}))
 
     def strategy_node(state):
         passes = state.material_reactive_passes \
             + (1 if state.material_reactive else 0)
-        if options.get("strategy_enabled", True) is False:
+        if options.get("strategy_enabled", True) is False and not state.material_reactive:
             return state.model_copy(update={"round_count": state.round_count + 1,
                                             "strategy_final": True})
         out = run_strategy_round(state, client=strategy_client,
@@ -149,21 +160,22 @@ def build_graph(client, *, max_retries: int | None = None,
         return "translate"
 
     def route_after_pre_ingest(state):
-        return "ingest" if state.ingest_allowed is not False else "END"
+        return "END" if state.ingest_allowed is False or state.event_applied else "ingest"
 
     g = StateGraph(RecoveryState)
     nodes = {
         "entry": lambda s: s,
         "translate": translate_node,
         **({"pre_ingest": make_pre_ingest_node(pre_ingest)} if pre_ingest else {}),
-        "ingest": _ingest_node,
+        "ingest": ingest_node,
         "machine_agent": machine_agent_node,
         "production_agent": production_agent_node,
         "inventory_agent": inventory_agent_node,
         "worker_agent": worker_agent_node,
         "strategy": strategy_node,
-        "manager_compile": run_manager_compile,
-        "solve_node": make_solve_node(),
+        "manager_compile": options.get("compile", run_manager_compile),
+        "solve_node": make_solve_node(fixed_budget=options.get("solve_budget"),
+                                     record_solve=options.get("record_solve")),
         "gate_node": make_gate_node(),
         "commit_node": make_commit_node(),
         "verify_node": make_verify_node(),
@@ -254,7 +266,9 @@ def _terminal_status(state: RecoveryState) -> str:
     VERIFIER_ROLLBACK keys off ``passed`` so it covers both the violation
     case and verify_commit's no-committed-version degenerate."""
     if state.ingest_allowed is False:
-        return "EVIDENCE_HOLD"
+        return "TRANSLATION_FAILED"
+    if state.event_applied:
+        return "RESTORATION_APPLIED"
     if (state.solution or {}).get("status") in ("INFEASIBLE", "UNKNOWN"):
         return "SOLVE_INFEASIBLE"        # UNKNOWN mapped; see report notes
     if not (state.gate_result or {}).get("passed"):
@@ -318,6 +332,8 @@ def execute_recovery(instance_name: str, *, trigger: str,
 
         rec = final_state.disruption_record or {}
         record_json = dict(rec)
+        if final_state.ingest_allowed is False:
+            record_json["evidence_hold"] = True
         if source_message_id is not None:
             record_json["message_id"] = source_message_id   # §3.4 dedup key
 
@@ -411,6 +427,8 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
 
         rec = final_state.disruption_record or {}
         record_json = dict(rec)
+        if final_state.ingest_allowed is False:
+            record_json["evidence_hold"] = True
         if source_message_id is not None:
             record_json["message_id"] = source_message_id   # §3.4 dedup key
 

@@ -18,6 +18,7 @@ class RecoveryState(BaseModel):
     run_id: int | None = None                 # recovery_runs row (§7)
     source_message_id: str | None = None      # MQTT dedup key (§3.4)
     ingest_allowed: bool | None = None        # optional research pre-ingest gate
+    event_applied: bool = False              # replay restoration without a replan
     narrative: str = ""
     reference_clock: int | None = None        # §4.1 layer 4
     disruption_record: dict | None = None
