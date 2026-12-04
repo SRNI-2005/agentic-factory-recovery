@@ -578,7 +578,12 @@ Start TimescaleDB and apply migrations before database-backed replays. The
 authored Phase 5 corpus materializes each saved case and runs on isolated
 clones. The factory fidelity corpus instead requires `factory_demo_01` with an
 active baseline schedule; its replay uses isolated clones, leaving the named
-source instance intact. Use `--evidence-check both` for the authored replay to
+source instance intact. Use the pinned single-worker baseline and deterministic
+work limit below for the clean-checkout factory experiment. The publisher emits
+a factory producer recipe for the verified canonical starting state. Other
+factory states remain usable for publication from saved inputs.
+
+Use `--evidence-check both` for the authored replay to
 produce the paired evidence comparison.
 
 Use `benchmark fidelity --client-mode scripted` for clean-checkout
@@ -593,17 +598,17 @@ destination.
 
 ```bash
 docker compose up -d
-uv run python -m coe.cli db migrate
-uv run python -m coe.cli import mk01
-uv run python -m coe.cli import hutter --path data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt
-uv run python -m coe.cli import gass
-uv run python -m coe.cli scenario build --name factory_demo_01 --seed 42
-uv run python -m coe.cli solve baseline --instance factory_demo_01
-uv run python -m coe.cli benchmark fidelity --corpus data/corpus/fidelity-seed42 --seed 42 --client-mode scripted
-uv run python -m coe.cli benchmark e2e --corpus data/corpus/phase5-v1 --split evaluation --repeats 10 --seed 42 --client-mode scripted --evidence-check both --output recovery_replay_authored.json
-uv run python -m coe.cli benchmark e2e --corpus data/corpus/fidelity-seed42 --repeats 1 --seed 17 --client-mode scripted --evidence-check off --case-limit 1 --solve-budget 10 --output recovery_replay_factory.json
+uv run --locked --python 3.14 python -m coe.cli db migrate
+uv run --locked --python 3.14 python -m coe.cli import mk01
+uv run --locked --python 3.14 python -m coe.cli import hutter --path data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt
+uv run --locked --python 3.14 python -m coe.cli import gass
+uv run --locked --python 3.14 python -m coe.cli scenario build --name factory_demo_01 --seed 42
+env SOLVER_NORMALIZE_OBJECTIVES=true uv run --locked --python 3.14 python -m coe.cli solve baseline --instance factory_demo_01 --alpha 1.0 --beta 1.0 --time-limit 120 --seed 42 --workers 1 --deterministic-time-limit 10
+uv run --locked --python 3.14 python -m coe.cli benchmark fidelity --corpus data/corpus/fidelity-seed42 --seed 42 --client-mode scripted
+uv run --locked --python 3.14 python -m coe.cli benchmark e2e --corpus data/corpus/phase5-v1 --split evaluation --repeats 10 --seed 42 --client-mode scripted --evidence-check both --output recovery_replay_authored.json
+uv run --locked --python 3.14 python -m coe.cli benchmark e2e --corpus data/corpus/fidelity-seed42 --repeats 1 --seed 17 --client-mode scripted --evidence-check off --case-limit 1 --solve-budget 20 --deterministic-time-limit 0.5 --output recovery_replay_factory.json
 uv run --locked --python 3.14 --group quantum python -m coe.cli quantum benchmark --fixture tests/fixtures/quantum/micro_instance.json --out quantum_benchmark.json
-uv run python -m coe.cli benchmark publish --replay recovery_replay_authored.json --replay recovery_replay_factory.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
+uv run --locked --python 3.14 python -m coe.cli benchmark publish --replay recovery_replay_authored.json --replay recovery_replay_factory.json --fidelity benchmark_report.json --quantum quantum_benchmark.json --out publication/
 ```
 
 Run the optional studies when their evidence is needed.

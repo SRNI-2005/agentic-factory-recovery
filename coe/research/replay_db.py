@@ -386,11 +386,11 @@ def _failure(meta, exc):
             "error": f"{type(exc).__name__}: {exc}"}
 
 
-def _cleanup(rows, ids, *, event_id="clone-cleanup", trajectory_id="base"):
+def _cleanup(rows, ids, *, event_id="clone-cleanup", trajectory_id="base", metadata=None):
     try:
         _remove_instances(ids)
     except Exception as exc:
-        rows.append({**_failure({}, exc), "outcome": "CLEANUP_FAILURE",
+        rows.append({**_failure(metadata or {}, exc), "outcome": "CLEANUP_FAILURE",
                      "event_id": event_id, "trajectory_id": trajectory_id, "recovery_eligible": False})
 
 

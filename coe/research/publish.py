@@ -176,6 +176,20 @@ _INTERPRETATION_COLUMNS = (
 _OPTIONAL_TABLES = {"interpretation_recovery.csv", "clarification_deadlines.csv",
                     "quantum_repair_comparison.csv"}
 _FIXTURE = "tests/fixtures/quantum/micro_instance.json"
+# Seed-42 factory start observed in the clean-checkout rehearsal.
+# Other saved factory starts retain their publication path and exact state identity.
+_CANONICAL_FACTORY_START = {
+    "source": "factory_demo_01",
+    "scenario_seed": 42,
+    "state_sha256": "ba2b3dd93eaa0fb67e6e0a0a0def315ab75bf37daae140c34b6a4fbcc91dfd47",
+    "baseline_payload_sha256": "0cf3aaa2bba4323cbc6248cfc2d41b44fbd7852d208e161659e771b38b4bef14",
+    "baseline_configuration": {
+        "alpha": 1.0, "beta": 1.0, "time_limit_seconds": 120,
+        "random_seed": 42, "num_search_workers": 1, "normalize_objectives": True,
+        "deterministic_time_limit": 10.0,
+    },
+    "ortools": "9.15.6755",
+}
 _CLI = ("uv", "run", "--locked", "--python", "3.14", "python", "-m", "coe.cli")
 _QUANTUM_CLI = ("uv", "run", "--locked", "--python", "3.14", "--group", "quantum",
                 "python", "-m", "coe.cli", "quantum")
@@ -374,8 +388,13 @@ def _checkout_path(value):
     return str(path.relative_to(repo)) if path.is_relative_to(repo) else None
 
 
-def _factory_producer(factory_start):
-    if not factory_start or factory_start.get("source") != "factory_demo_01":
+def _factory_producer(factory_start, environment):
+    if not factory_start:
+        return []
+    controls = {key: factory_start.get(key) for key in (
+        "state_sha256", "source", "scenario_seed", "baseline_payload_sha256", "baseline_configuration")}
+    controls["ortools"] = ((environment or {}).get("packages") or {}).get("ortools")
+    if controls != _CANONICAL_FACTORY_START:
         return []
     seed = factory_start.get("scenario_seed")
     config = factory_start.get("baseline_configuration") or {}
@@ -439,7 +458,7 @@ def _benchmark_commands(inputs, sidecar):
         authored = scope == "authored"
         factory = scope == "factory"
         start = info.get("factory_start")
-        setup = _factory_producer(start) if factory else []
+        setup = _factory_producer(start, info["environment"]) if factory else []
         live = settings.get("client_mode") == "live"
         llm_keys = ("llm_provider", "llm_model", "llm_temperature")
         command = None

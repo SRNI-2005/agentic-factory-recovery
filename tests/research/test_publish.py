@@ -312,16 +312,31 @@ def test_phase4_integrity_keeps_existing_bundle(tmp_path, mutation):
     assert {path.name: path.read_bytes() for path in output.iterdir()} == previous
 
 
-def test_factory_regeneration_pins_saved_baseline_knobs_and_state(tmp_path):
+@pytest.mark.parametrize("mismatch", [None, "state", "settings", "ortools"])
+def test_factory_regeneration_pins_saved_baseline_knobs_and_state(
+        tmp_path, monkeypatch, mismatch):
     src = inputs(tmp_path)
     replay = json.loads(src["replay"].read_text())
     replay.update(scope={"factory": 168}, factory_start={
         "state_sha256": "9" * 64, "source": "factory_demo_01", "scenario_seed": 11,
-        "replay_deterministic_time_limit": 0.4,
+        "replay_deterministic_time_limit": 0.4, "baseline_payload_sha256": "7" * 64,
         "baseline_configuration": {"alpha": 2.5, "beta": 0.5, "time_limit_seconds": 73,
                                    "random_seed": 99, "num_search_workers": 1,
                                    "normalize_objectives": False, "deterministic_time_limit": 1.75},
     }, provenance={"corpus_path": "data/corpus/fidelity-seed42", "solve_budget_seconds": 19})
+    from coe.research import publish as publication
+
+    canonical = {key: replay["factory_start"][key] for key in (
+        "state_sha256", "source", "scenario_seed", "baseline_payload_sha256", "baseline_configuration")}
+    canonical["ortools"] = "9.15.6755"
+    replay["environment"] = {"packages": {"ortools": canonical["ortools"]}}
+    if mismatch == "state":
+        canonical["state_sha256"] = "8" * 64
+    elif mismatch == "settings":
+        canonical["baseline_configuration"] = {**canonical["baseline_configuration"], "beta": 2.0}
+    elif mismatch == "ortools":
+        replay["environment"]["packages"]["ortools"] = "99.0.0"
+    monkeypatch.setattr(publication, "_CANONICAL_FACTORY_START", canonical, raising=False)
     replay["settings"].update(client_mode="scripted", repeats=1, evidence_modes=[False])
     replay["attempts"][0].update(scope="factory", factory_state_sha256="9" * 64)
     src["replay"].write_text(json.dumps(replay))
@@ -329,9 +344,48 @@ def test_factory_regeneration_pins_saved_baseline_knobs_and_state(tmp_path):
     manifest = json.loads((output / "manifest.json").read_text())
     assert manifest["inputs"]["replays"][0]["factory_start"] == replay["factory_start"]
     assert manifest["inputs"]["replays"][0]["attempt_settings"][0]["factory_state_sha256"] == "9" * 64
+    if mismatch:
+        assert "replay 1" in manifest["regeneration_provenance_missing"]
+        assert not any("solve baseline" in cmd for cmd in manifest["commands"])
+        assert str(src["replay"]) in manifest["saved_input_command"]
+        return
     baseline = next(cmd for cmd in manifest["commands"] if "solve baseline" in cmd)
     assert "--alpha 2.5 --beta 0.5 --time-limit 73 --seed 99 --workers 1" in baseline
     assert "--no-normalize" in baseline and "--deterministic-time-limit 1.75" in baseline
     assert any("scenario build --name factory_demo_01 --seed 11" in cmd for cmd in manifest["commands"])
     assert any("--expected-factory-state " + "9" * 64 in cmd
                and "--deterministic-time-limit 0.4" in cmd for cmd in manifest["commands"])
+
+
+
+def test_factory_cleanup_failure_is_saved_and_publishable(tmp_path, monkeypatch):
+    from coe.research import replay_db, replay_factory
+    from coe.research.replay import run_replay
+
+    def fail(*_args):
+        raise RuntimeError("forced cleanup failure")
+
+    digest = "a" * 64
+    adapter = replay_factory.FactoryReplayAdapter.__new__(replay_factory.FactoryReplayAdapter)
+    adapter.source = "fixture"
+    adapter.baseline_hash = "b" * 64
+    adapter.factory_start = {"state_sha256": digest}
+    adapter.resources = {"machines": {"M1"}}
+    adapter.operation_count = 1
+    monkeypatch.setattr(replay_factory, "_fork", lambda *_args, **_kwargs: 1)
+    monkeypatch.setattr(adapter, "_provider", fail)
+    monkeypatch.setattr(replay_db, "_remove_instances", fail)
+    case = {"case_id": "fixture-event", "narrative": "M1 is down", "ground_truth": {
+        "kind": "MACHINE", "machine_id": "M1", "occurred_at": 0}}
+    src = inputs(tmp_path)
+    src["replay"] = run_replay((case,), repeats=1, seed=17, client_mode="scripted",
+                              output=src["replay"], adapter=adapter, policies=("structured",))
+
+    result = json.loads(src["replay"].read_text())
+    diagnostic = next(row for row in result["attempts"] if row["outcome"] == "CLEANUP_FAILURE")
+    assert diagnostic["scope"] == "factory" and diagnostic["factory_state_sha256"] == digest
+    assert diagnostic["recovery_eligible"] is False
+    assert "forced cleanup failure" in diagnostic["error"]
+    bundle = publish(**src, output=tmp_path / "publication")
+    manifest = json.loads((bundle / "manifest.json").read_text())
+    assert len(manifest["inputs"]["replays"][0]["attempt_settings"]) == 2

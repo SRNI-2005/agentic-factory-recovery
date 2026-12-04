@@ -154,7 +154,7 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
             rows.append({**meta, "outcome": "ADAPTER_FAILURE",
                          "error": _redact(f"{type(exc).__name__}: {exc}", clone)})
         finally:
-            _cleanup(rows, [clone_id])
+            _cleanup(rows, [clone_id], metadata=meta)
         return rows
 
 
