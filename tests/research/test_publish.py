@@ -12,6 +12,11 @@ from coe.research.publish import publish
 FIXTURE = Path("tests/fixtures/quantum/micro_instance.json")
 
 
+def stamp_quantum(quantum):
+    canonical = json.dumps(quantum["results"], sort_keys=True, separators=(",", ":"))
+    quantum["determinism_hash"] = hashlib.sha256(canonical.encode()).hexdigest()
+
+
 def inputs(tmp_path):
     quantum = {
         "schema_version": 1,
@@ -27,6 +32,7 @@ def inputs(tmp_path):
         "timings": {"cp_sat_seconds": 0.2, "shared_build_calibration_seconds": 0.4,
                     "depths": [{"p": 1, "build_seconds": 1, "optimize_seconds": 2, "sample_seconds": 3},
                                {"p": 2, "build_seconds": 4, "optimize_seconds": 5, "sample_seconds": 6}]}}
+    stamp_quantum(quantum)
     fidelity = json.loads(Path("tests/research/fixtures/publish/fidelity_unmeasured.json").read_text())
     replay = {"scope": "authored", "settings": {"seed": 17}, "attempts": [
         {"case_id": "case-a", "underlying_case_id": "underlying-a", "policy": "structured",
@@ -208,6 +214,7 @@ def test_regeneration_uses_saved_controls_and_hash_bound_provenance(tmp_path):
     quantum = json.loads(src["quantum"].read_text())
     quantum["results"]["settings"].update(shots=80, seed=11, seconds=7, max_iter=5, ceiling=20)
     quantum["environment"]["fixture_path"] = str(FIXTURE)
+    stamp_quantum(quantum)
     src["quantum"].write_text(json.dumps(quantum))
     sidecar = tmp_path / "provenance.json"
     sidecar.write_text(json.dumps({hashlib.sha256(src["replay"].read_bytes()).hexdigest(): {
@@ -241,12 +248,11 @@ def test_scripted_fidelity_recipe_has_clean_checkout_setup(tmp_path):
     output = publish(**src, output=tmp_path / "publication")
     manifest = json.loads((output / "manifest.json").read_text())
     commands = manifest["commands"]
-    build = next(i for i, command in enumerate(commands) if "scenario build" in command)
-    assert commands[build - 3:build] == [
-        "uv run python -m coe.cli import mk01",
-        "uv run python -m coe.cli import hutter --path data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt",
-        "uv run python -m coe.cli import gass",
+    assert commands[:2] == [
+        "docker compose up -d",
+        "uv run --locked --python 3.14 python -m coe.cli db migrate",
     ]
+    assert not any("scenario build" in command for command in commands)
     assert any("benchmark fidelity" in command and "--client-mode scripted" in command
                for command in commands)
 
@@ -281,3 +287,51 @@ def test_requires_reference_timings(tmp_path, missing):
     with (output / "quantum_repair_comparison.csv").open() as stream:
         rows = {row["method"]: row for row in csv.DictReader(stream)}
     assert rows["qaoa"]["solve_seconds"] == ""
+
+
+@pytest.mark.parametrize("mutation", ["stale", "missing", "schema", "impossible"])
+def test_phase4_integrity_keeps_existing_bundle(tmp_path, mutation):
+    src = inputs(tmp_path)
+    output = publish(**src, output=tmp_path / "publication")
+    previous = {path.name: path.read_bytes() for path in output.iterdir()}
+    quantum = json.loads(src["quantum"].read_text())
+    if mutation == "stale":
+        quantum["results"]["depths"][0]["decoded_tardiness"] += 1
+    elif mutation == "missing":
+        quantum.pop("determinism_hash")
+    elif mutation == "schema":
+        quantum["schema_version"] = 2
+    else:
+        quantum["results"]["depths"][0]["decoded_tardiness"] = 3
+        stamp_quantum(quantum)
+    src["quantum"].write_text(json.dumps(quantum))
+    match = {"stale": "determinism hash", "missing": "determinism hash",
+             "schema": "schema", "impossible": "below the OPTIMAL reference"}[mutation]
+    with pytest.raises(ValueError, match=match):
+        publish(**src, output=output)
+    assert {path.name: path.read_bytes() for path in output.iterdir()} == previous
+
+
+def test_factory_regeneration_pins_saved_baseline_knobs_and_state(tmp_path):
+    src = inputs(tmp_path)
+    replay = json.loads(src["replay"].read_text())
+    replay.update(scope={"factory": 168}, factory_start={
+        "state_sha256": "9" * 64, "source": "factory_demo_01", "scenario_seed": 11,
+        "replay_deterministic_time_limit": 0.4,
+        "baseline_configuration": {"alpha": 2.5, "beta": 0.5, "time_limit_seconds": 73,
+                                   "random_seed": 99, "num_search_workers": 1,
+                                   "normalize_objectives": False, "deterministic_time_limit": 1.75},
+    }, provenance={"corpus_path": "data/corpus/fidelity-seed42", "solve_budget_seconds": 19})
+    replay["settings"].update(client_mode="scripted", repeats=1, evidence_modes=[False])
+    replay["attempts"][0].update(scope="factory", factory_state_sha256="9" * 64)
+    src["replay"].write_text(json.dumps(replay))
+    output = publish(**src, output=tmp_path / "publication")
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["inputs"]["replays"][0]["factory_start"] == replay["factory_start"]
+    assert manifest["inputs"]["replays"][0]["attempt_settings"][0]["factory_state_sha256"] == "9" * 64
+    baseline = next(cmd for cmd in manifest["commands"] if "solve baseline" in cmd)
+    assert "--alpha 2.5 --beta 0.5 --time-limit 73 --seed 99 --workers 1" in baseline
+    assert "--no-normalize" in baseline and "--deterministic-time-limit 1.75" in baseline
+    assert any("scenario build --name factory_demo_01 --seed 11" in cmd for cmd in manifest["commands"])
+    assert any("--expected-factory-state " + "9" * 64 in cmd
+               and "--deterministic-time-limit 0.4" in cmd for cmd in manifest["commands"])

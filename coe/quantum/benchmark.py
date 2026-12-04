@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import importlib.metadata
 import json
 import os
@@ -18,6 +17,7 @@ from typing import TYPE_CHECKING, Mapping
 from .calibration import Calibration, calibrate
 from .fixture import Fixture, load_fixture
 from .reference import Reference, solve_reference
+from .report_format import SCHEMA_VERSION, canonical_bytes, determinism_hash, normalize
 from .schedule import InvalidSchedule, Placement, score_schedule
 from .qubo import Qubo, build_qubo
 
@@ -111,29 +111,10 @@ def score_depth(prepared: PreparedBenchmark, depth: int, samples: DepthSamples, 
                          optimizer_status=samples.optimizer_status, shots=shots)
 
 
-def _normalized(value):
-    if isinstance(value, float):
-        if not isfinite(value):
-            raise ValueError("canonical results cannot contain nonfinite floats")
-        rounded = round(value, 12)
-        return 0 if rounded == 0 else rounded
-    if isinstance(value, dict):
-        return {key: _normalized(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_normalized(item) for item in value]
-    return value
-
-
-def canonical_bytes(results: dict) -> bytes:
-    return json.dumps(_normalized(results), sort_keys=True, separators=(",", ":"),
-                      allow_nan=False).encode("utf-8")
-
-
 def build_report(results: dict, timings: dict, environment: dict) -> dict:
-    normalized = _normalized(results)
-    digest = hashlib.sha256(canonical_bytes(normalized)).hexdigest()
-    return {"schema_version": 1, "results": normalized, "timings": timings,
-            "environment": environment, "determinism_hash": digest}
+    normalized = normalize(results)
+    return {"schema_version": SCHEMA_VERSION, "results": normalized, "timings": timings,
+            "environment": environment, "determinism_hash": determinism_hash(normalized)}
 
 
 def write_report(report: dict, destination: Path) -> None:

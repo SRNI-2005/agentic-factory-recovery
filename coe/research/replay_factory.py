@@ -35,24 +35,40 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
 
     supports_evidence = False
 
-    def __init__(self, *, source="factory_demo_01", solve_budget=180, live_client_factory=None):
+    def __init__(self, *, source="factory_demo_01", solve_budget=180,
+                 live_client_factory=None, expected_state=None, deterministic_time_limit=None):
         from coe.agents.nodes.translate import _fetch_valid_ids
         from coe.db.models.fjsp import Operation
-        from coe.db.models.provenance import Instance
-        from coe.db.models.schedule import ScheduleVersion
+        from coe.db.models.provenance import Instance, ScenarioSource
         from coe.db.session import session_scope
+
+        from .factory_state import active_baseline, factory_state_sha256
 
         super().__init__(solve_budget=solve_budget, live_client_factory=live_client_factory)
         self.source = source
+        self.deterministic_time_limit = (
+            deterministic_time_limit if deterministic_time_limit is not None
+            else min(solve_budget / 20, 10)
+        )
         with session_scope() as session:
             inst = session.query(Instance).filter_by(name=source).one_or_none()
             if inst is None:
                 raise ValueError(f"{source} is missing. Build the factory instance and solve its baseline.")
-            baseline = session.query(ScheduleVersion).filter_by(
-                instance_id=inst.id, rolled_back=False).order_by(ScheduleVersion.version_number.desc()).first()
-            if baseline is None or baseline.schedule_type != "BASELINE":
-                raise ValueError(f"{source} requires an active BASELINE schedule")
+            baseline = active_baseline(session, inst)
             self.baseline_hash = baseline.payload_hash
+            state_hash = factory_state_sha256(session, inst, baseline)
+            if expected_state is not None and expected_state != state_hash:
+                raise ValueError(f"{source} factory start state does not match {expected_state}")
+            topology = session.query(ScenarioSource).filter_by(
+                scenario_id=inst.id, contribution_type="topology").one_or_none()
+            self.factory_start = {
+                "source": source, "state_sha256": state_hash,
+                "source_checksum": inst.source_checksum,
+                "baseline_payload_sha256": baseline.payload_hash,
+                "baseline_configuration": baseline.payload_json.get("config"),
+                "scenario_seed": topology.random_seed if topology is not None else None,
+                "replay_deterministic_time_limit": self.deterministic_time_limit,
+            }
             self.resources = _fetch_valid_ids(session, inst.id)
             self.operation_count = session.query(Operation).filter_by(instance_id=inst.id).count()
 
@@ -71,6 +87,7 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
         minute = truth["occurred_at"]
         meta = {"event_id": case["case_id"], "scope": "factory", "clock_minute": minute,
                 "operation_count": self.operation_count, "factory_baseline_hash": self.baseline_hash,
+                "factory_state_sha256": self.factory_start["state_sha256"],
                 "recovery_eligible": True}
         if native_resource is None:
             return [{**meta, "outcome": "MISSING_INPUT", "missing_input": True,
@@ -78,7 +95,11 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
                      "requested_resource": truth[field]}]
         report = case["narrative"]
         clone = f"p5-factory-{uuid.uuid4().hex[:12]}"
-        clone_id = _fork(self.source, clone, baseline_hash=self.baseline_hash)
+        try:
+            clone_id = _fork(self.source, clone, factory_state_sha256=meta["factory_state_sha256"])
+        except Exception as exc:
+            return [{**meta, "outcome": "ADAPTER_FAILURE", "recovery_eligible": False,
+                     "error": _redact(f"{type(exc).__name__}: {exc}", clone)}]
         rows = []
         try:
             provider, label = self._provider(client_mode, policy)
@@ -97,6 +118,8 @@ class FactoryReplayAdapter(DatabaseReplayAdapter):
             record = {**truth, "instance_id": clone, field: native_resource}
             settings = {"time_limit_seconds": self.solve_budget, "random_seed": seed,
                         "num_search_workers": 1}
+            if client_mode == "scripted":
+                settings["deterministic_time_limit"] = self.deterministic_time_limit
             solver_calls = []
 
             result = execute_recovery(

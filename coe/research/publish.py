@@ -4,10 +4,13 @@ import hashlib
 import json
 import io
 import math
+import re
 import shlex
 from contextlib import contextmanager
 from tempfile import TemporaryDirectory
 from pathlib import Path
+
+from coe.quantum.report_format import SCHEMA_VERSION, determinism_hash
 
 from .replay_latency import LATENCY_COLUMNS, latency_rows
 
@@ -104,7 +107,12 @@ def _fidelity_rows(report: dict) -> list[dict]:
 
 
 def _quantum_rows(quantum: dict, fixture_path: Path) -> tuple[list[dict], dict]:
-    results, timings = quantum.get("results", {}), quantum.get("timings", {})
+    schema = quantum.get("schema_version")
+    _require(type(schema) is int and schema == SCHEMA_VERSION, "unsupported Phase 4 schema")
+    results = _mapping(quantum.get("results"), "Phase 4 results")
+    _require(quantum.get("determinism_hash") == determinism_hash(results),
+             "Phase 4 determinism hash is missing or does not match canonical results")
+    timings = _mapping(quantum.get("timings"), "Phase 4 timings")
     fixture = results.get("fixture", {})
     reference = results.get("reference", {})
     _require(fixture.get("fixture_id") == "coe-research-v1", "unexpected Phase 4 fixture identity")
@@ -141,6 +149,8 @@ def _quantum_rows(quantum: dict, fixture_path: Path) -> tuple[list[dict], dict]:
         _require(0 <= rate <= 1, "feasible rate outside [0, 1]")
         wt = _finite(r.get("decoded_tardiness"), "decoded tardiness") if rate else None
         mk = _finite(r.get("decoded_makespan"), "decoded makespan") if rate else None
+        if wt is not None:
+            _require(wt >= base_t, "decoded tardiness is below the OPTIMAL reference")
         rows.append({"engine": "QAOA", "p_or_null": p,
                      "seconds_build": _finite(t["build_seconds"], "build seconds"),
                      "seconds_optimize": _finite(t["optimize_seconds"], "optimizer seconds"),
@@ -166,7 +176,7 @@ _INTERPRETATION_COLUMNS = (
 _OPTIONAL_TABLES = {"interpretation_recovery.csv", "clarification_deadlines.csv",
                     "quantum_repair_comparison.csv"}
 _FIXTURE = "tests/fixtures/quantum/micro_instance.json"
-_CLI = ("uv", "run", "python", "-m", "coe.cli")
+_CLI = ("uv", "run", "--locked", "--python", "3.14", "python", "-m", "coe.cli")
 _QUANTUM_CLI = ("uv", "run", "--locked", "--python", "3.14", "--group", "quantum",
                 "python", "-m", "coe.cli", "quantum")
 
@@ -326,8 +336,17 @@ def _replay_tables(data, fallback_scope, source_sha256):
 def _replay_info(info, data, scope):
     fields = ("attempt_id", "case_id", "trajectory_id", "repeat", "event_id", "match_id",
               "policy", "evidence_enabled", "seed", "solver_configuration", "solver_call_settings",
-              "factory_baseline_hash")
-    return {**info, "scope": scope, "cases": data.get("cases"),
+              "factory_baseline_hash", "factory_state_sha256")
+    factory_start = data.get("factory_start")
+    if factory_start is not None:
+        state_hash = _mapping(factory_start, "factory start").get("state_sha256")
+        _require(isinstance(state_hash, str) and re.fullmatch(r"[a-f0-9]{64}", state_hash),
+                 "invalid factory start state SHA-256")
+        _require(_scope_name(scope) == "factory"
+                 and all(row.get("scope") == "factory"
+                         and row.get("factory_state_sha256") == state_hash for row in data["attempts"]),
+                 "factory attempts do not match the saved start state")
+    return {**info, "scope": scope, "cases": data.get("cases"), "factory_start": factory_start,
             "stable_attempts_sha256": data.get("stable_attempts_sha256"),
             "attempt_settings": [{key: row.get(key) for key in fields} for row in data["attempts"]],
             **{key: data.get(key) for key in
@@ -345,10 +364,55 @@ def _recipe(info):
     return {**(info["supplied_provenance"] or {}), **(info["provenance"] or {})}
 
 
+def _checkout_path(value):
+    if not value:
+        return None
+    path = Path(value)
+    if not path.is_absolute():
+        return str(path)
+    repo = Path(__file__).resolve().parents[2]
+    return str(path.relative_to(repo)) if path.is_relative_to(repo) else None
+
+
+def _factory_producer(factory_start):
+    if not factory_start or factory_start.get("source") != "factory_demo_01":
+        return []
+    seed = factory_start.get("scenario_seed")
+    config = factory_start.get("baseline_configuration") or {}
+    flags = {
+        "alpha": "--alpha", "beta": "--beta", "time_limit_seconds": "--time-limit",
+        "random_seed": "--seed", "num_search_workers": "--workers",
+        "deterministic_time_limit": "--deterministic-time-limit",
+    }
+    if (type(seed) is not int or config.get("num_search_workers") != 1
+            or type(config.get("normalize_objectives")) is not bool
+            or any(config.get(key) is None for key in flags)):
+        return []
+
+    instance = factory_start["source"]
+    baseline = [*_CLI, "solve", "baseline", "--instance", instance]
+    for key, flag in flags.items():
+        baseline.extend((flag, str(config[key])))
+    if config["normalize_objectives"]:
+        baseline[:0] = ["env", "SOLVER_NORMALIZE_OBJECTIVES=true"]
+    else:
+        baseline.append("--no-normalize")
+    return [
+        shlex.join([*_CLI, "import", "mk01"]),
+        shlex.join([*_CLI, "import", "hutter", "--path",
+                    "data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt"]),
+        shlex.join([*_CLI, "import", "gass"]),
+        shlex.join([*_CLI, "scenario", "build", "--name", instance, "--seed", str(seed)]),
+        shlex.join(baseline),
+    ]
+
+
 def _benchmark_commands(inputs, sidecar):
     commands, missing = [], []
     regen_args, saved_args = [], []
     needs_db = False
+    factory_producer = []
+    factory_state = None
 
     def add(label, info, target, command):
         option = "--replay" if label.startswith("replay ") else f"--{label}"
@@ -370,18 +434,30 @@ def _benchmark_commands(inputs, sidecar):
         budget = recipe.get("solve_budget_seconds")
         if budget is None and len(budgets) == 1:
             budget = next(iter(budgets))
-        corpus, split = recipe.get("corpus_path"), recipe.get("split")
-        authored = _scope_name(info["scope"]) == "authored"
+        corpus, split = _checkout_path(recipe.get("corpus_path")), recipe.get("split")
+        scope = _scope_name(info["scope"])
+        authored = scope == "authored"
+        factory = scope == "factory"
+        start = info.get("factory_start")
+        setup = _factory_producer(start) if factory else []
         live = settings.get("client_mode") == "live"
         llm_keys = ("llm_provider", "llm_model", "llm_temperature")
         command = None
         if (corpus and (not authored or split) and evidence is not None and budget is not None
+                and (not factory or (setup and factory_state in (None, start["state_sha256"])))
                 and (not live or all(recipe.get(key) is not None for key in llm_keys))
                 and all(settings.get(key) is not None for key in ("repeats", "seed", "client_mode"))):
             args = [*_CLI, "benchmark", "e2e", "--corpus", corpus,
                     "--repeats", str(settings["repeats"]), "--seed", str(settings["seed"]),
                     "--client-mode", settings["client_mode"], "--evidence-check", evidence,
                     "--solve-budget", str(int(budget)), "--output", target]
+            if factory:
+                factory_producer = setup
+                factory_state = start["state_sha256"]
+                args.extend(("--expected-factory-state", factory_state))
+                deterministic = start.get("replay_deterministic_time_limit")
+                if deterministic is not None and not live:
+                    args.extend(("--deterministic-time-limit", str(deterministic)))
             if split:
                 args.extend(("--split", split))
             if recipe.get("case_limit") is not None:
@@ -400,7 +476,8 @@ def _benchmark_commands(inputs, sidecar):
     llm_keys = ("llm_provider", "llm_model", "llm_temperature")
     scripted = mode == "scripted" and recipe.get("scripted_fixture") == "corpus-truth-v1"
     live = mode == "live" and all(settings.get(key) is not None for key in llm_keys)
-    if (recipe.get("corpus_path") and (scripted or live)
+    corpus = _checkout_path(recipe.get("corpus_path"))
+    if (corpus and (scripted or live)
             and all(settings.get(key) is not None for key in
                     ("seed", "solve_budget_seconds", "translation_accuracy"))):
         env = {"BENCHMARK_TRANSLATION_ACCURACY": settings["translation_accuracy"],
@@ -408,7 +485,7 @@ def _benchmark_commands(inputs, sidecar):
         if live:
             env.update({key.upper(): settings[key] for key in llm_keys})
         command = shlex.join(["env", *(f"{key}={value}" for key, value in env.items()), *_CLI, "benchmark",
-                              "fidelity", "--corpus", recipe["corpus_path"], "--seed", str(settings["seed"]),
+                              "fidelity", "--corpus", corpus, "--seed", str(settings["seed"]),
                               "--client-mode", mode])
         needs_db = True
     add("fidelity", info, "benchmark_report.json", command)
@@ -422,16 +499,17 @@ def _benchmark_commands(inputs, sidecar):
     command = None
     if all(settings.get(key) is not None for key in env_names):
         env = [f"{name}={settings[key]}" for key, name in env_names.items()]
-        command = shlex.join([*env, *_QUANTUM_CLI, "benchmark", "--fixture", _FIXTURE, "--out", target])
+        command = shlex.join(["env", *env, *_QUANTUM_CLI, "benchmark", "--fixture", _FIXTURE, "--out", target])
     add("quantum", info, target, command)
 
     if "clarification" in inputs:
         info = inputs["clarification"]
         recipe = _recipe(info)
         command = None
-        if recipe.get("corpus_path") and recipe.get("split") and info["seed"] is not None:
+        corpus = _checkout_path(recipe.get("corpus_path"))
+        if corpus and recipe.get("split") and info["seed"] is not None:
             command = shlex.join([*_CLI, "benchmark", "clarification", "--corpus",
-                                  recipe["corpus_path"], "--split", recipe["split"],
+                                  corpus, "--split", recipe["split"],
                                   "--seed", str(info["seed"]), "--out", "."])
         add("clarification", info, "clarification_study.json", command)
 
@@ -441,19 +519,15 @@ def _benchmark_commands(inputs, sidecar):
         seeds = recipe.get("seeds") or []
         command = None
         target = "repair_study.json"
-        if recipe.get("corpus_path") and len(seeds) == 1:
+        corpus = _checkout_path(recipe.get("corpus_path"))
+        if corpus and len(seeds) == 1:
             command = shlex.join([*_QUANTUM_CLI, "repair-benchmark", "--corpus",
-                                  recipe["corpus_path"], "--seed", str(seeds[0]), "--out", target])
+                                  corpus, "--seed", str(seeds[0]), "--out", target])
         add("repair", info, target, command)
 
     if needs_db:
         commands[:0] = ["docker compose up -d", shlex.join([*_CLI, "db", "migrate"]),
-                        shlex.join([*_CLI, "import", "mk01"]),
-                        shlex.join([*_CLI, "import", "hutter", "--path",
-                                    "data/raw/nouri-fjspw/extracted/SFJW/SFJW-01.txt"]),
-                        shlex.join([*_CLI, "import", "gass"]),
-                        shlex.join([*_CLI, "scenario", "build", "--name", "factory_demo_01", "--seed", "42"]),
-                        shlex.join([*_CLI, "solve", "baseline", "--instance", "factory_demo_01"])]
+                        *factory_producer]
     publish_args = [*_CLI, "benchmark", "publish"]
     saved_provenance = ["--provenance", str(sidecar)] if sidecar else []
     commands.append(shlex.join([*publish_args, *regen_args, "--out", "publication/"]))

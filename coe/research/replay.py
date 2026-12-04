@@ -141,6 +141,8 @@ def run_replay(cases, *, repeats: int, seed: int, client_mode: str,
         "evidence_pairs": evidence_pairs,
         "evidence_effect_by_case": _cluster_estimates(evidence_pairs, "differences", seed),
     }
+    if (factory_start := getattr(adapter, "factory_start", None)) is not None:
+        document["factory_start"] = factory_start
     output.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
     _write_latency(output.with_name("latency_by_stage.csv"), attempts, client_mode)
     return output

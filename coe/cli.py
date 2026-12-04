@@ -5,6 +5,15 @@ from dataclasses import asdict
 from pathlib import Path
 
 
+def _positive_finite(value: str) -> float:
+    from math import isfinite
+
+    number = float(value)
+    if not isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError("expected a finite positive number")
+    return number
+
+
 def _weight_args(p):
     p.add_argument("--alpha", type=float, default=None)
     p.add_argument("--beta", type=float, default=None)
@@ -95,7 +104,9 @@ def _run_solve(args) -> None:
     if args.solve_cmd == "baseline":
         with session_scope() as session:
             inst = _instance_or_die(session, args.instance)
-            payload = build_payload(session, instance_row=inst, **w)
+            payload = build_payload(
+                session, instance_row=inst, **w,
+                deterministic_time_limit=getattr(args, "deterministic_time_limit", None))
             _solve_common(session, inst, payload)
         return
 
@@ -257,7 +268,10 @@ def _run_explain(args, client=None) -> None:
 def _corpus_provenance(corpus: Path, filename: str) -> dict:
     import hashlib
 
-    return {"corpus_path": str(corpus),
+    repo = Path(__file__).resolve().parents[1]
+    resolved = corpus.resolve()
+    recipe_path = resolved.relative_to(repo) if resolved.is_relative_to(repo) else corpus
+    return {"corpus_path": str(recipe_path),
             "cases_sha256": hashlib.sha256((corpus / filename).read_bytes()).hexdigest()}
 
 
@@ -322,6 +336,8 @@ def _run_e2e_benchmark(args) -> None:
     authored = (corpus / "manifest.json").is_file()
     solve_budget = args.solve_budget or (60 if authored else 180)
     if authored:
+        if args.expected_factory_state or args.deterministic_time_limit is not None:
+            raise SystemExit("factory state and deterministic time options require a factory corpus")
         cases = load_cases(corpus, split=args.split)
         adapter = DatabaseReplayAdapter(solve_budget=solve_budget)
         evidence_modes = ((False, True) if args.evidence_check == "both"
@@ -331,7 +347,9 @@ def _run_e2e_benchmark(args) -> None:
             raise SystemExit("the evidence experiment requires an authored Phase 5 corpus")
         evidence_modes = (False,)
         cases = load_fidelity_corpus(corpus)
-        adapter = FactoryReplayAdapter(solve_budget=solve_budget)
+        adapter = FactoryReplayAdapter(
+            solve_budget=solve_budget, expected_state=args.expected_factory_state,
+            deterministic_time_limit=args.deterministic_time_limit)
     if args.case_limit is not None:
         cases = cases[:args.case_limit]
     provenance = _corpus_provenance(corpus, "cases.jsonl" if authored else "corpus.jsonl")
@@ -622,6 +640,8 @@ def build_parser() -> argparse.ArgumentParser:
     sb = sv_sub.add_parser("baseline")
     sb.add_argument("--instance", required=True)
     _weight_args(sb)
+    sb.add_argument("--deterministic-time-limit", type=_positive_finite, default=None,
+                    help="research CP-SAT work units with --workers 1 and a wall-clock guard")
     sr = sv_sub.add_parser("recovery")
     sr.add_argument("--instance", required=True)
     sr.add_argument("--failed-machine", nargs="+", required=True,
@@ -681,6 +701,9 @@ def build_parser() -> argparse.ArgumentParser:
                      default="both", help="evidence experiment for authored corpora only")
     be.add_argument("--solve-budget", type=_positive_integer, default=None,
                     help="fixed CP-SAT seconds per call (authored 60, factory 180)")
+    be.add_argument("--expected-factory-state", help="verify the saved factory start SHA-256")
+    be.add_argument("--deterministic-time-limit", type=_positive_finite, default=None,
+                    help="factory CP-SAT work units inside the solve wall budget")
     be.add_argument("--case-limit", type=_positive_integer, default=None,
                     help="replay only this many cases in corpus order")
     be.add_argument("--output", default="recovery_replay.json")

@@ -151,3 +151,16 @@ def test_normalized_short_circuit_and_weights():
     sol = solve(p)
     assert sol["status"] == "INFEASIBLE"
     assert sol["objective_value"] == 0.0
+
+
+def test_deterministic_time_requires_a_positive_single_worker_budget():
+    payload = _fx("worker_no_overlap")
+    payload["config"].update(deterministic_time_limit=0.1, num_search_workers=2)
+    with pytest.raises(ValueError, match="single search worker"):
+        solve(payload)
+    payload["config"].update(deterministic_time_limit=float("inf"), num_search_workers=1)
+    with pytest.raises(ValueError, match="finite and positive"):
+        solve(payload)
+    payload["config"]["deterministic_time_limit"] = 0.1
+    result = solve(payload)
+    assert result["status"] == "OPTIMAL"

@@ -348,3 +348,69 @@ def test_audit_failure_preserves_commit_and_next_incumbent(clean_db, monkeypatch
     assert first["audit_error"] == "RuntimeError: audit unavailable"
     assert any(row["outcome"] == "COMMITTED" for row in later)
     assert [row.model_dump() for row in audit_incumbents[1]] == first["persisted_assignments"]
+
+
+@pytest.mark.parametrize("mutate", ["assignment", "window", "receipt", "worker_status"])
+def test_factory_replay_rejects_changed_start_with_same_payload(clean_db, mutate, tmp_path):
+    import json
+
+    from coe.db.models.downtime import MachineDowntimeWindow
+    from coe.db.models.fjsp import Machine
+    from coe.db.models.materials import Material, MaterialReceipt
+    from coe.db.models.provenance import Instance
+    from coe.db.models.schedule import ScheduleEntry, ScheduleVersion
+    from coe.db.models.workers import Worker
+    from coe.db.session import session_scope
+    from coe.research.replay import run_replay
+    from coe.research.replay_db import _fork, _remove_instances
+    from coe.research.replay_factory import FactoryReplayAdapter
+    from tests.agents.worlds import build_g_world
+
+    build_g_world(clean_db)
+    with session_scope() as session:
+        iid = session.query(Instance).filter_by(name="g-world").one().id
+        stock = Material(instance_id=iid, sku="MAT-1", initial_stock=10)
+        worker = Worker(instance_id=iid, name="W1")
+        session.add_all([stock, worker])
+        session.flush()
+        stock_id, worker_id = stock.id, worker.id
+
+    adapter = FactoryReplayAdapter(source="g-world", solve_budget=10)
+    digest = adapter.factory_start["state_sha256"]
+    initial_fork = _fork("g-world", "factory-state-unchanged", factory_state_sha256=digest)
+    _remove_instances([initial_fork])
+
+    with session_scope() as session:
+        baseline = session.query(ScheduleVersion).filter_by(instance_id=iid).one()
+        if mutate == "assignment":
+            entry = session.query(ScheduleEntry).filter_by(instance_id=iid).order_by(
+                ScheduleEntry.start_time.desc()).first()
+            entry.start_time += 1
+            entry.end_time += 1
+        elif mutate == "window":
+            machine = session.query(Machine).filter_by(instance_id=iid, name="M1").one()
+            session.add(MachineDowntimeWindow(instance_id=iid, machine_id=machine.id,
+                                             downtime_from=40, downtime_until=50, reason="MAINTENANCE"))
+        elif mutate == "receipt":
+            session.add(MaterialReceipt(instance_id=iid, material_id=stock_id,
+                                        quantity=2, available_at=50, source="fixture"))
+        else:
+            session.get(Worker, worker_id).status = "UNAVAILABLE"
+        assert baseline.payload_hash == adapter.baseline_hash
+
+    with pytest.raises(ValueError, match="factory start state changed"):
+        _fork("g-world", "factory-state-mismatch", factory_state_sha256=digest)
+    with session_scope() as session:
+        assert not session.query(Instance).filter_by(name="factory-state-mismatch").count()
+    assert FactoryReplayAdapter(source="g-world").factory_start["state_sha256"] != digest
+
+    case = {"case_id": "g", "narrative": "M1 is down", "ground_truth": {
+        "kind": "MACHINE", "machine_id": "M1", "occurred_at": 0}}
+    path = run_replay((case,), repeats=1, seed=17, client_mode="scripted",
+                      output=tmp_path / "replay.json", adapter=adapter, policies=("structured",))
+    report = json.loads(path.read_text())
+    assert report["factory_start"] == adapter.factory_start
+    attempt, = report["attempts"]
+    assert attempt["outcome"] == "ADAPTER_FAILURE"
+    assert attempt["scope"] == "factory"
+    assert attempt["factory_state_sha256"] == digest

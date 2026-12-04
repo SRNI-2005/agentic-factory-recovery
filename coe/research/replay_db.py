@@ -614,21 +614,19 @@ def _materialize(case, name):
         return iid
 
 
-def _fork(source_name, clone_name, *, baseline_hash=None):
+def _fork(source_name, clone_name, *, factory_state_sha256=None):
     from coe.db.models.provenance import Instance
     from coe.db.session import session_scope
     from coe.services.fork import fork_instance
     with session_scope() as session:
         source = session.query(Instance).filter_by(name=source_name).one()
         clone = fork_instance(session, source, new_name=clone_name)
-        if baseline_hash is not None:
-            from coe.db.models.schedule import ScheduleVersion
+        if factory_state_sha256 is not None:
+            from .factory_state import active_baseline, factory_state_sha256 as digest
 
-            version = session.query(ScheduleVersion).filter_by(
-                instance_id=clone.id, rolled_back=False).order_by(
-                ScheduleVersion.version_number.desc()).first()
-            if version is None or version.payload_hash != baseline_hash:
-                raise ValueError(f"{source_name} baseline changed during the benchmark")
+            baseline = active_baseline(session, clone)
+            if digest(session, clone, baseline) != factory_state_sha256:
+                raise ValueError(f"{source_name} factory start state changed during the benchmark")
         return clone.id
 
 

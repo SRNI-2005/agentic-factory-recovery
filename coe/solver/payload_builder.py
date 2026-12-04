@@ -117,6 +117,7 @@ def build_payload(
     random_seed: int | None = None,
     num_search_workers: int | None = None,
     normalize_objectives: bool | None = None,
+    deterministic_time_limit: float | None = None,
     schedule_type: str = "BASELINE",
     now: int | None = None,                       # Part 3 seam — unused here
     failed_machine_names: tuple[str, ...] = (),   # Part 3 seam — unused here
@@ -603,6 +604,8 @@ def build_payload(
         "blocked_operations": blocked_operations,
         "suspended_jobs": suspended_names,
     }
+    if deterministic_time_limit is not None:
+        payload["config"]["deterministic_time_limit"] = deterministic_time_limit
     if insolvent:
         payload["inventory_insolvent"] = True
     weights = derive_tardiness_weights(payload_jobs, beta)

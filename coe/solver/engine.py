@@ -16,6 +16,7 @@ small phase-A overshoot tolerance; byte-determinism remains tied to OPTIMAL
 termination (cutoff-jitter caveat).
 """
 import time
+from math import isfinite
 
 from ortools.sat.python import cp_model
 from ortools.sat.python.cp_model import CpModel, CpSolver
@@ -30,6 +31,19 @@ def _validate_config(cfg: dict) -> None:
         raise ValueError(
             f"invalid objective weights alpha={alpha} beta={beta}: need "
             "alpha>=0, beta>=0, alpha+beta>0 (spec §9)")
+
+
+def _solve_research(solver, model, *, deterministic_limit, wall_limit):
+    if wall_limit <= 0:
+        raise ValueError("research solver reached its wall limit; increase --time-limit or --solve-budget")
+    solver.parameters.max_deterministic_time = deterministic_limit
+    solver.parameters.max_time_in_seconds = wall_limit
+    status = solver.Solve(model)
+    if (status in (cp_model.UNKNOWN, cp_model.FEASIBLE)
+            and solver.WallTime() >= wall_limit
+            and solver.ResponseProto().deterministic_time < deterministic_limit):
+        raise ValueError("research solver reached its wall limit; increase --time-limit or --solve-budget")
+    return status
 
 
 def _require_valid_window(w_from: int, w_until, label: str) -> int:
@@ -673,6 +687,13 @@ def solve(payload: dict) -> dict:
     time_limit = float(cfg.get("time_limit_seconds", 60))
     seed = int(cfg.get("random_seed", 42))
     workers = int(cfg.get("num_search_workers", 8))
+    deterministic_limit = cfg.get("deterministic_time_limit")
+    if deterministic_limit is not None:
+        if workers != 1:
+            raise ValueError("deterministic time requires a single search worker")
+        if (not isfinite(deterministic_limit) or deterministic_limit <= 0
+                or not isfinite(time_limit) or time_limit <= 0):
+            raise ValueError("deterministic and wall limits must be finite and positive")
 
     def terms_for(ends_by_job: dict[str, int]) -> list[tuple[float, int]]:
         out = []
@@ -724,7 +745,12 @@ def solve(payload: dict) -> dict:
     solver_a.parameters.num_search_workers = workers
     solver_a.parameters.random_seed = seed
     ta0 = time.monotonic()
-    status_a = solver_a.Solve(ctx_a["model"])
+    if deterministic_limit is None:
+        status_a = solver_a.Solve(ctx_a["model"])
+    else:
+        status_a = _solve_research(
+            solver_a, ctx_a["model"], deterministic_limit=0.2 * deterministic_limit,
+            wall_limit=min(10.0, time_limit - (time.monotonic() - t0)))
     a_elapsed = round(time.monotonic() - ta0, 6)
 
     # ---- phase B: full model, warm-started from A or greedy fallback ----
@@ -745,7 +771,12 @@ def solve(payload: dict) -> dict:
     solver.parameters.max_time_in_seconds = max(5.0, time_limit - a_elapsed)
     solver.parameters.num_search_workers = workers
     solver.parameters.random_seed = seed
-    status_code = solver.Solve(model)
+    if deterministic_limit is None:
+        status_code = solver.Solve(model)
+    else:
+        status_code = _solve_research(
+            solver, model, deterministic_limit=0.8 * deterministic_limit,
+            wall_limit=time_limit - (time.monotonic() - t0))
     duration = round(time.monotonic() - t0, 6)
 
     # Status honesty (amendment 2026-08-24 third): UNKNOWN passes through as
