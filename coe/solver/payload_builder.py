@@ -119,8 +119,8 @@ def build_payload(
     normalize_objectives: bool | None = None,
     deterministic_time_limit: float | None = None,
     schedule_type: str = "BASELINE",
-    now: int | None = None,                       # Part 3 seam — unused here
-    failed_machine_names: tuple[str, ...] = (),   # Part 3 seam — unused here
+    now: int | None = None,
+    failed_machine_names: tuple[str, ...] = (),
     inventory_losses=(),  # replay-only signed stock deltas, indexed by effective minute
 ):
     iid = instance_row.id
@@ -360,8 +360,11 @@ def build_payload(
                               if e["status"] == "PENDING" else [])
 
     # ---- horizon BEFORE window conversion (tail-coverage amendment) ----
-    preview_jobs = [{"release_time": j.release_time,
-                     "operations": ops_by_job[j.id]} for j in active_jobs]
+    preview_jobs = [
+        {"release_time": max(j.release_time, now) if recovering else j.release_time,
+         "operations": ops_by_job[j.id]}
+        for j in active_jobs
+    ]
     raw_windows = [
         {"machine_id": machine_by_id[w.machine_id],
          "from": w.downtime_from, "until": w.downtime_until,
@@ -608,6 +611,8 @@ def build_payload(
         payload["config"]["deterministic_time_limit"] = deterministic_time_limit
     if insolvent:
         payload["inventory_insolvent"] = True
+    if recovering:
+        payload["reference_clock"] = now
     weights = derive_tardiness_weights(payload_jobs, beta)
     if weights is not None:
         payload["job_tardiness_weights"] = weights

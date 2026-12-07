@@ -1,0 +1,286 @@
+{
+  "determinism_hash": "57b738e08f5682fd7ba6ba70503e253262eb45046ebb448d75b7d72938ef8785",
+  "environment": {
+    "fixture_path": "tests/fixtures/quantum/micro_instance.json",
+    "host": "Sreenivaass-MacBook-Pro.local",
+    "packages": {
+      "aer": "0.18.4",
+      "ortools": "9.15.6755",
+      "qiskit": "2.6.2"
+    },
+    "python": "3.14.8",
+    "timestamp_utc": "2026-12-05T12:59:59.428826+00:00"
+  },
+  "results": {
+    "calibration": {
+      "base": 3,
+      "feasible_ground_state_share": 1.0,
+      "grid": [
+        {
+          "best_feasible": 1,
+          "best_infeasible": 3,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 10,
+          "p_pair": 3,
+          "p_sum": 3,
+          "pair_multiplier": 1,
+          "sum_multiplier": 1
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 3,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 6,
+          "p_pair": 6,
+          "p_sum": 3,
+          "pair_multiplier": 2,
+          "sum_multiplier": 1
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 3,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 6,
+          "p_pair": 12,
+          "p_sum": 3,
+          "pair_multiplier": 4,
+          "sum_multiplier": 1
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 3,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 6,
+          "p_pair": 24,
+          "p_sum": 3,
+          "pair_multiplier": 8,
+          "sum_multiplier": 1
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 3,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 4,
+          "p_pair": 3,
+          "p_sum": 6,
+          "pair_multiplier": 1,
+          "sum_multiplier": 2
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 6,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 10,
+          "p_pair": 6,
+          "p_sum": 6,
+          "pair_multiplier": 2,
+          "sum_multiplier": 2
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 6,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 6,
+          "p_pair": 12,
+          "p_sum": 6,
+          "pair_multiplier": 4,
+          "sum_multiplier": 2
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 6,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 6,
+          "p_pair": 24,
+          "p_sum": 6,
+          "pair_multiplier": 8,
+          "sum_multiplier": 2
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 3,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 4,
+          "p_pair": 3,
+          "p_sum": 12,
+          "pair_multiplier": 1,
+          "sum_multiplier": 4
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 6,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 4,
+          "p_pair": 6,
+          "p_sum": 12,
+          "pair_multiplier": 2,
+          "sum_multiplier": 4
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 12,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 10,
+          "p_pair": 12,
+          "p_sum": 12,
+          "pair_multiplier": 4,
+          "sum_multiplier": 4
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 12,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 6,
+          "p_pair": 24,
+          "p_sum": 12,
+          "pair_multiplier": 8,
+          "sum_multiplier": 4
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 3,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 4,
+          "p_pair": 3,
+          "p_sum": 24,
+          "pair_multiplier": 1,
+          "sum_multiplier": 8
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 6,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 4,
+          "p_pair": 6,
+          "p_sum": 24,
+          "pair_multiplier": 2,
+          "sum_multiplier": 8
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 12,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 4,
+          "p_pair": 12,
+          "p_sum": 24,
+          "pair_multiplier": 4,
+          "sum_multiplier": 8
+        },
+        {
+          "best_feasible": 1,
+          "best_infeasible": 24,
+          "feasible_count": 2,
+          "feasible_ground_state_share": 1.0,
+          "infeasible_count": 10,
+          "p_pair": 24,
+          "p_sum": 24,
+          "pair_multiplier": 8,
+          "sum_multiplier": 8
+        }
+      ],
+      "method": "enumeration",
+      "minimum_energy": 1,
+      "p_pair": 3,
+      "p_sum": 3,
+      "selected": [
+        1,
+        1
+      ]
+    },
+    "depths": [
+      {
+        "best_objective": 1,
+        "cp_sat_gap_tardiness": 0,
+        "cp_sat_relative_makespan": 0,
+        "decoded_makespan": 2,
+        "decoded_tardiness": 1,
+        "feasible_rate": 0.0048828125,
+        "optimizer_status": "CONVERGED",
+        "p": 1,
+        "qubits": 9
+      },
+      {
+        "best_objective": 1,
+        "cp_sat_gap_tardiness": 0,
+        "cp_sat_relative_makespan": 0,
+        "decoded_makespan": 2,
+        "decoded_tardiness": 1,
+        "feasible_rate": 0.025390625,
+        "optimizer_status": "CONVERGED",
+        "p": 2,
+        "qubits": 9
+      },
+      {
+        "best_objective": 1,
+        "cp_sat_gap_tardiness": 0,
+        "cp_sat_relative_makespan": 0,
+        "decoded_makespan": 2,
+        "decoded_tardiness": 1,
+        "feasible_rate": 0.001953125,
+        "optimizer_status": "CONVERGED",
+        "p": 3,
+        "qubits": 9
+      }
+    ],
+    "fixture": {
+      "fixture_id": "coe-research-v1",
+      "fixture_sha256": "d0594c67d2e6bffe65869343205aa4cce6d3d6ec73bc4d4588a592538d22286b",
+      "horizon": 2,
+      "schema_version": 1,
+      "variable_count": 9
+    },
+    "reference": {
+      "makespan": 2,
+      "status": "OPTIMAL",
+      "weighted_tardiness": 1
+    },
+    "settings": {
+      "ceiling": 24,
+      "max_iter": 1000,
+      "max_p": 3,
+      "seconds": 300.0,
+      "seed": 17,
+      "shots": 1024
+    }
+  },
+  "schema_version": 1,
+  "timings": {
+    "cp_sat_seconds": 0.003587,
+    "depths": [
+      {
+        "build_seconds": 0.036135041002125945,
+        "optimize_seconds": 0.1245227920007892,
+        "p": 1,
+        "sample_seconds": 0.0021644580046995543
+      },
+      {
+        "build_seconds": 0.02962412500346545,
+        "optimize_seconds": 0.1762438750010915,
+        "p": 2,
+        "sample_seconds": 0.0019377089993213303
+      },
+      {
+        "build_seconds": 0.029108916998666245,
+        "optimize_seconds": 0.1724772910019965,
+        "p": 3,
+        "sample_seconds": 0.0022632079999311827
+      }
+    ],
+    "shared_build_calibration_seconds": 0.0008292080012029038
+  }
+}

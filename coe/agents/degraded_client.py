@@ -9,18 +9,19 @@ solver alone re-plans ("auto-fix").
 
 Node detection keys off stable substrings of each node's system prompt
 (coe/agents/nodes/translate.py::_SYSTEM_PROMPT, strategy.py, explain.py);
-an unknown ask raises loudly rather than guessing. The translate path
-mirrors the layered mapping rules of coe/agents/records.py
-(check_narrative_ids): explicit identifier tokens bind by trailing digits
-only (MC-04 → M4), and an unknown token emits
+an unknown ask raises loudly rather than guessing. Both translation paths
+use the resource binding rules in coe/agents/records.py: exact IDs and
+unambiguous aliases (MC-04 → M4) bind within their resource kind.
+An unknown token emits
 {"error": "unknown resource <token>"} so the run terminates
 TRANSLATION_FAILED exactly as the live model's refusal would (§3.3 retry
-then fail; zero DB mutation).
+then fail; zero DB mutation). Reports without an explicit identifier must
+name one before deterministic recovery can proceed.
 """
 import json
 import re
 
-from coe.agents.records import resource_id_tokens
+from coe.agents.records import RecordValidationError, resolve_narrative_resource
 
 # Stable substrings of the three node system prompts (§3.3 narrow LLM
 # boundary: exactly these three nodes ever call complete()).
@@ -42,27 +43,21 @@ _WORKER_RETURN_KEYWORDS = ("back", "returns", "returned",
                            "available again", "recovered")
 _WORKER_ABSENT_KEYWORDS = ("absent", "sick", "call", "out sick",
                            "unavailable", "no-show", "off")
-_SHORTAGE_KEYWORDS = ("empty", "shortage", "short", "stuck", "out of",
-                      "depleted", "exhausted")
-_RESTOCK_KEYWORDS = ("restock", "delivery", "arrived", "refill", "received")
+_SHORTAGE_KEYWORDS = ("empty", "shortage", "shortfall", "short", "stuck",
+                      "out of", "depleted", "exhausted")
+_RESTOCK_KEYWORDS = ("restock", "restocked", "arrived", "refill", "refilled", "received")
+_DURATION = re.compile(
+    r"\b(?:for\s+(?:(?:about|around|approximately)\s+)?"
+    r"|(?:about|around|approximately)\s+)(-?\d+)\s*(minutes?|mins?|hours?|hrs?)\b"
+)
 
 
-def _normalize(text: str) -> str:
-    return re.sub(r"[-_ ]", "", text.strip()).upper()
-
-
-def _digits(text: str) -> str:
-    m = re.search(r"(\d+)$", _normalize(text).replace("MAT", ""))
-    return str(int(m.group(1))) if m else ""
-
-
-def _bind_token(token: str, options: list[str]) -> str | None:
-    """check_narrative_ids digit-binding: unique trailing-digit match."""
-    d = _digits(token)
-    if not d:
+def _duration_minutes(report: str) -> int | None:
+    match = _DURATION.search(report)
+    if match is None:
         return None
-    matches = [v for v in options if _digits(v) == d]
-    return matches[0] if len(matches) == 1 else None
+    value, unit = match.groups()
+    return int(value) * (60 if unit.startswith("h") else 1)
 
 
 def _extract_section(user: str, header: str) -> list[str]:
@@ -96,24 +91,24 @@ def _severity(report: str) -> str:
     return "MEDIUM"
 
 
-def _classify(report: str) -> tuple[str, str, str]:
-    """(kind, event_type, resource-list key) from report keywords.
+def _mentions(report: str, keywords: tuple[str, ...]) -> bool:
+    return any(re.search(rf"\b{re.escape(keyword)}\b", report) for keyword in keywords)
 
-    Falls back to MACHINE FAILURE — the day-simulator narratives are
-    overwhelmingly machine-down reports.
-    """
-    low = report.lower()
-    if "worker" in low or re.search(r"\bW-?\d+\b", report):
-        if any(w in low for w in _WORKER_RETURN_KEYWORDS):
-            return "WORKER", "WORKER_RETURN", "workers"
-        if any(w in low for w in _WORKER_ABSENT_KEYWORDS):
-            return "WORKER", "WORKER_ABSENT", "workers"
-    if "material" in low or "sku" in low or re.search(r"\bMAT-\d+\b", report):
-        if any(w in low for w in _RESTOCK_KEYWORDS):
-            return "MATERIAL", "MATERIAL_RESTOCK", "materials"
-        if any(w in low for w in _SHORTAGE_KEYWORDS):
-            return "MATERIAL", "MATERIAL_SHORTAGE", "materials"
-    return "MACHINE", "FAILURE", "machines"
+
+def _classify(kind: str, report: str) -> str | None:
+    if kind == "MACHINE":
+        return "MAINTENANCE" if _mentions(report, ("maintenance",)) else "FAILURE"
+    if kind == "WORKER":
+        if _mentions(report, _WORKER_RETURN_KEYWORDS):
+            return "WORKER_RETURN"
+        if _mentions(report, _WORKER_ABSENT_KEYWORDS):
+            return "WORKER_ABSENT"
+    if kind == "MATERIAL":
+        if _mentions(report, _RESTOCK_KEYWORDS):
+            return "MATERIAL_RESTOCK"
+        if _mentions(report, _SHORTAGE_KEYWORDS):
+            return "MATERIAL_SHORTAGE"
+    return None
 
 
 class DegradedLLMClient:
@@ -138,40 +133,33 @@ class DegradedLLMClient:
             "workers": _extract_section(user, "Valid worker IDs: "),
             "materials": _extract_section(user, "Valid material SKUs: "),
         }
-        kind, event_type, id_key = _classify(report)
-        tokens = resource_id_tokens(report)
-        if tokens:
-            bound = None
-            for t in sorted(tokens):
-                hit = _bind_token(t, ids.get(id_key, []))
-                if hit is not None:
-                    bound = hit
-                    break
-            if bound is None:
-                # Unknown explicit identifier: reject verbatim; translate
-                # retries then aborts TRANSLATION_FAILED (§4.1 layer 3).
-                return json.dumps({"error":
-                                   f"unknown resource {sorted(tokens)[0]}"})
-            chosen = bound
-        else:
-            options = ids.get(id_key, [])
-            if not options:
-                return json.dumps({"error":
-                                   f"unknown resource {report[:40]!r}"})
-            chosen = options[0]
+        try:
+            resource = resolve_narrative_resource(report, ids)
+        except RecordValidationError as exc:
+            return json.dumps({"error": str(exc)})
+        if resource is None and user.startswith("Confirmed resource: "):
+            kind, name = user.splitlines()[0].removeprefix("Confirmed resource: ").split(" ", 1)
+            resource = kind, name
+        if resource is None:
+            return json.dumps({"error": "include a resource ID such as M3, W3, or MAT-001"})
 
+        kind, chosen = resource
+        low = report.lower()
+        event_type = _classify(kind, low)
+        if event_type is None:
+            return json.dumps({"error": f"could not identify the disruption for {chosen}"})
         record: dict = {
-            "kind": kind, "instance_id": instance,
+            "kind": kind, "event_type": event_type, "instance_id": instance,
             "occurred_at": clock, "severity": _severity(report),
             "narrative_excerpt": report,
         }
         if kind == "MACHINE":
             record["machine_id"] = chosen
-            record["event_type"] = event_type
+            record["estimated_downtime"] = _duration_minutes(low)
         elif kind == "WORKER":
             record["worker_id"] = chosen
-            record["event_type"] = event_type
+            if event_type == "WORKER_ABSENT":
+                record["estimated_absence"] = _duration_minutes(low)
         else:
             record["material_sku"] = chosen
-            record["event_type"] = event_type
         return json.dumps(record)

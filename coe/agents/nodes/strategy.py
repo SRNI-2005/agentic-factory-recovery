@@ -21,7 +21,6 @@ facts and prior verdicts, emit STRICT JSON:
 Catalog (closed, discriminated on "type"):
 {"type":"TARDINESS_WEIGHT","job_id":str,"weight":number 0..10}
 {"type":"DEFER_JOB","job_id":str,"release_offset":int>=0}
-{"type":"SUSPEND_JOB","job_id":str}
 {"type":"EXPEDITE_MATERIAL","material_sku":str,"quantity":number>0,\
 "available_at":int>=0}
 {"type":"WEIGHT_PRESET","alpha":number>=0,"beta":number>=0}  (sum>0)
@@ -151,14 +150,17 @@ def run_strategy_round(state: RecoveryState, *, client=None,
                 _candidate_adapter.validate_python(data)
             except Exception:
                 continue        # non-catalog junk dies at schema (§5)
-            verdict, reason = validate_candidate(
-                data, session=session,
-                instance_name=state.instance_name,
-                db_facts=state.db_facts,
-                reference_clock=state.reference_clock,
-                prior_this_round=prior_this_round)
+            if source == "llm" and data["type"] == "SUSPEND_JOB":
+                verdict, reason = "INVALID", "suspension_requires_material_recovery"
+            else:
+                verdict, reason = validate_candidate(
+                    data, session=session,
+                    instance_name=state.instance_name,
+                    db_facts=state.db_facts,
+                    reference_clock=state.reference_clock,
+                    prior_this_round=prior_this_round)
+                new_candidates.append({"candidate": data, "round": rnd})
             prior_this_round.append(data)
-            new_candidates.append({"candidate": data, "round": rnd})
             verdicts.append({"candidate": data, "round": rnd,
                              "verdict": verdict, "reason": reason})
 

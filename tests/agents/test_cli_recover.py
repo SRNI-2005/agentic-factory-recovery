@@ -18,7 +18,7 @@ def test_preflight_fails_fast(g_world, monkeypatch):
     from coe.config import Settings, get_settings
 
     args = cli.build_parser().parse_args([
-        "recover", "--instance", "g-world", "--narrative", "boom"])
+        "recover", "--instance", "g-world", "--narrative", "M2 failed"])
     # pydantic_settings reads .env directly, so monkeypatch the Settings
     # object's lru_cache to return a config without provider/model.
     get_settings.cache_clear()
@@ -49,7 +49,7 @@ def test_recover_happy_path(g_world, capsys):
                           '{"candidates": [], "final": true}',
                           "Rerouted off M2."])
     args = cli.build_parser().parse_args([
-        "recover", "--instance", "g-world", "--narrative", "boom",
+        "recover", "--instance", "g-world", "--narrative", "M2 failed",
         "--at", "30"])
     cli._run_recover(args, client=fake)
     assert "COMMITTED" in capsys.readouterr().out
@@ -68,7 +68,7 @@ def test_explain_prints_rationale(g_world, capsys):
                           '{"candidates": [], "final": true}',
                           "Rerouted off M2."])
     args = cli.build_parser().parse_args([
-        "recover", "--instance", "g-world", "--narrative", "boom",
+        "recover", "--instance", "g-world", "--narrative", "M2 failed",
         "--at", "30"])
     cli._run_recover(args, client=fake)
 

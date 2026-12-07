@@ -1,0 +1,208 @@
+\section{End-to-End Scheduling and Research Methods}
+\label{sec:expanded-methods}
+
+The system imports routing and processing times from Brandimarte
+instances \cite{brandimarte1993routing}, worker flexibility from FJSSP-W
+instances \cite{nouri2018worker}, and setup profiles from GASS data
+\cite{tarigan2025gass}. A seeded scenario builder combines these profiles with
+synthetic material and job attributes. Source checksums and instance IDs
+separate data provenance from the operational state. Machine, worker and
+material reports enter through the typed event path or the narrative
+translator. MQTT ingestion deduplicates events and updates the relevant
+resource state. Restoration closes an active downtime or absence window;
+the simulator represents a material restock with a timed receipt. The
+simulator advances the clock and invokes the same recovery chain on
+isolated instances. The main recovery path uses CP-SAT. The quantum
+studies consume saved inputs outside that path.
+
+\subsection{Classical Optimization and Recovery}
+\label{sec:cp-model}
+
+For operation $i$, let $\mathcal A_i$ be the admissible machine and worker
+pairs, with a null worker for a machine-only operation. Each selected
+pair $a$ activates an optional processing interval of duration $p_{ia}$.
+Writing its selection as $x_{ia}$, and the common operation start and end
+as $s_i$ and $c_i$, the processing constraints are
+\begin{align}
+\sum_{a\in\mathcal A_i} x_{ia} &= 1,
+ & x_{ia}=1 &\Longrightarrow c_i=s_i+p_{ia},\\
+s_i &\ge r_{j(i)},
+ & (i,k)\in\mathcal E &\Longrightarrow s_k\ge c_i .
+\end{align}
+Here $\mathcal E$ is the set of job-precedence arcs. Frozen entries have
+fixed assignments and times, occupy their machine and worker resources,
+and anchor the pending job chain. The recovery clock bounds the release
+of pending work in the clock-enforced variant. Interrupted work that
+the payload marks pending uses its remaining processing time.
+
+Each machine and worker has a no-overlap constraint over active
+processing intervals and fixed blocks for unavailability. A machine's
+setup circuit selects its processing order. An active predecessor arc
+$i\to k$ requires $s_k\ge c_i$ and activates the setup interval
+$[s_k-\sigma_{m,f_i,f_k},s_k)$ on machine $m$, where $f_i$ denotes the job
+family. The machine no-overlap constraint keeps the setup clear of its
+predecessor, downtime, and other work. An initial setup uses the
+machine's recorded starting family. Worker occupancy is determined by
+the selected processing intervals.
+
+For a material $\ell$, let $b_\ell$ be available opening stock,
+$q_{\ell r}$ a signed receipt or adjustment at $\tau_r$, and
+$d_{\ell i}$ the consumption at the start of operation $i$. The
+reservoir enforces the lower stock bound over event times:
+\begin{equation}
+B_\ell(t)=b_\ell+\sum_{\tau_r\le t}q_{\ell r}
+                 -\sum_{s_i\le t}d_{\ell i}\ge0 .
+\end{equation}
+The payload accounts separately for consumption already represented
+in fixed history. Opening stock and timed changes therefore do not
+permit a pending operation to consume a future delivery early.
+
+For the pending jobs with a due date, denote completion by $C_j$, due
+date by $d_j$, and effective tardiness weight by $w_j$. The solver
+minimizes
+\begin{equation}
+F=\alpha C_{\max}+\sum_j w_j\max(0,C_j-d_j),
+\qquad C_{\max}=\max_j C_j .
+\end{equation}
+The makespan includes fixed work. The search minimizes the unscaled
+weighted sum. Optional horizon normalization divides the reported
+objective by a positive common scale. A per-job weight override
+changes the corresponding tardiness coefficient. The model uses
+two time bounds. Let $R$ be the latest job release, $F_0$ the
+latest frozen completion, $P$ the sum of the maximum processing
+time of each pending operation, and $\bar\sigma_m$ the largest setup
+on machine $m$. The horizon is
+\begin{equation}
+H=\max\left\{1,R,F_0,P+\textstyle\sum_m\bar\sigma_m+D_\cup\right\},
+\end{equation}
+where $D_\cup$ is the length of the union of finite machine downtime
+windows. It supplies the normalization scale and the endpoint for
+open worker absences. The integer time variables have upper bound
+\begin{equation}
+U=\max\left\{1,R+F_0+P+D+W+B+
+                 \textstyle\sum_m k_m\bar\sigma_m\right\}.
+\end{equation}
+Here $D$ and $W$ sum finite machine and worker windows supplied to
+the bound, $B$ is the latest counted receipt time, and $k_m$ is
+the number of eligible pending operations minus one, plus one
+if a positive initial-family setup is possible. Machines with no
+eligible operation contribute zero.
+
+The first CP-SAT pass relaxes the setup circuits. Its feasible
+placement and machine order seed the full setup-aware model. If the
+relaxation has no incumbent, a greedy earliest-completion pass
+constructs the hint. The full model determines feasibility; the hint
+has no authority to commit. An optimal solution proves its objective;
+a feasible solution supplies an incumbent; infeasibility requires a
+proof; and a budget-limited search without a solution remains unknown.
+
+In the recovery graph, the translation layer validates the event
+before ingestion. Investigation nodes assemble resource facts and a
+bounded strategy layer supplies permitted changes to the payload.
+The graph compiles and solves, checks the candidate, commits a
+versioned schedule, and verifies the persisted assignments. The
+research harness builds a second view of the physical state from
+independent labels and evaluates the stored schedule at the commit
+cutoff. This distinction lets an internally valid schedule fail the
+independent audit when the represented disruption differs from the
+adjudicated incident. An evidence gate can request clarification
+before mutation when a required field lacks support or available
+sources conflict.
+
+\subsection{Clarification Deadline}
+\label{sec:clarification-model}
+
+For ambiguity set $\Omega$, let $S_\omega$ be the schedule under
+hypothesis $\omega$. At candidate reply time $r$, an operation whose
+earliest physical action (setup, if any) starts before $r$ belongs to the
+common prefix. Its assignment, setup start, processing start and
+completion are identical across all hypotheses. Work that starts at
+or after $r$ can depend on the answer. Every branch must satisfy the
+modeled outage, the independently checked constraints, and a common
+weighted-tardiness bound $\bar T$. For disruption minute $\tau$,
+the optional shared-work target counts new processing before the
+reply:
+\begin{equation}
+P(r)=\sum_{i\text{ newly planned}}
+[\min(c_i,r)-\max(s_i,\tau)]_+ .
+\end{equation}
+Here $P(r)\ge\bar P$ and $[z]_+=\max(0,z)$. The model excludes already frozen processing
+from this target. The computed deadline is the latest candidate reply
+time with a verified prefix and feasible continuations. Candidate
+times are scanned in descending order under one budget. A verified
+candidate is a lower bound if any later candidate remains unknown;
+an unresolved solve cannot certify a later time infeasible. The
+simulator dispatches common work until usable evidence arrives,
+then follows the applicable continuation or replans from the new
+information. The clarification study models competing machine-outage
+hypotheses. The operational recovery path also models inventory.
+
+\subsection{Quadratic Encoding and QAOA}
+\label{sec:quantum-model}
+
+On the small research instance, a bit $z_\nu$ selects one placement
+$\nu=(i,m,t)$, with completion $e_\nu=t+p_{im}$. For each job, the sum
+of minimum operation durations before and after operation $i$ gives
+head $h_i$ and successor tail $l_i$. The domain is
+$h_i\le t\le H-p_{im}-l_i$, where $H$ is the makespan of the schedule
+returned by the tardiness-only CP-SAT reference. Let $D_i$ contain the
+retained placements for operation $i$, $L_j$ be placements of the
+last operation of job $j$, and $\mathcal B$ contain conflicting
+placement pairs under precedence or machine occupancy.
+\begin{align}
+T(z)&=\sum_j \sum_{\nu\in L_j} w_j[e_\nu-d_j]_+z_\nu,\\
+P_{\mathrm{sum}}(z)&=\sum_i\left(\sum_{\nu\in D_i}z_\nu-1\right)^2,\\
+P_{\mathrm{pair}}(z)&=\sum_{(\nu,\mu)\in\mathcal B}z_\nu z_\mu,\\
+Q(z)&=T(z)+p_{\mathrm{sum}}P_{\mathrm{sum}}(z)
+              +p_{\mathrm{pair}}P_{\mathrm{pair}}(z).
+\end{align}
+A pair that violates two encoded constraints contributes to both.
+For a feasible decoded schedule, $T(z)$ is weighted tardiness.
+Makespan is reported separately. The penalty search tests each multiplier in
+$\{1,2,4,8\}$ for both penalties, scaled by the largest absolute
+objective coefficient or one, whichever is larger. It requires
+$\min_{z\in\mathcal F}Q(z)<\min_{z\notin\mathcal F}Q(z)$ and prefers
+the passing cell with the smallest sum of multipliers, breaking ties
+by the one-start multiplier. This separates ground-state feasibility
+in the tested encoding. Feasible shot yield is measured empirically.
+
+The Ising transformation substitutes $z_\nu=(I-Z_\nu)/2$ to obtain the
+diagonal cost Hamiltonian $H_C$ up to an additive constant. QAOA starts
+in $\lvert+\rangle^{\otimes n}$ and alternates
+$e^{-i\gamma_k H_C}$ with the mixer
+$e^{-i\beta_k\sum_\nu X_\nu}$ for $p$ layers. The implementation uses
+seeded initial angles, COBYLA with evaluation and wall limits, and a
+seeded Aer statevector sampler. The decoder validates every sampled
+schedule independently and counts feasibility by shot multiplicity.
+The benchmark ranks feasible samples by weighted tardiness,
+makespan, then canonical bit order.
+
+\subsection{Matched Repair After an Outage}
+\label{sec:repair-model}
+
+The offline repair study starts from an incumbent and an independently
+specified outage. Completed and already running operations remain
+fixed. Direct selection releases pending work whose occupied slot
+overlaps the outage. Dependency-aware selection gives those operations
+priority and may also release successors and operations competing for
+alternative machines. All remaining incumbent assignments are pinned.
+The runner enumerates and prunes complete placement domains under the
+same logical budget. It records over-budget and unsupported domains.
+
+Full CP-SAT operates without the placement ceiling. Restricted CP-SAT
+and the sampling methods share the same retained placements. The
+restricted control validates candidate solutions with the independent
+audit and excludes invalid vectors within its exact-solver budget.
+The QUBO encodes one-start constraints and supported pair conflicts;
+the complete audit also checks omitted constraints such as inventory
+and setup compatibility. The classical sampler chooses one allowed
+placement per selected operation, with the same final shot count as
+Aer. With proven weighted-tardiness minima $T_F$ (full) and $T_R$
+(restricted), and best valid sample $T_S$, we report
+\begin{align}
+L_{\mathrm{restriction}}&=T_R-T_F,\\
+L_{\mathrm{sampling}}&=T_S-T_R.
+\end{align}
+The gaps require the corresponding exact proofs and a valid sample.
+An unavailable or zero-feasible sampling result has no objective gap.
+An absolute gap remains defined when the reference optimum is zero.

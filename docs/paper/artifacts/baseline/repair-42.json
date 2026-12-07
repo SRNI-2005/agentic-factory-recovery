@@ -1,0 +1,1886 @@
+{
+  "determinism_hash": "f8d44dab2f060e190ecdd33f6d2ffcf2ce7a91ee36bc729e6873fad74e3cd2cc",
+  "environment": {
+    "host": "Sreenivaass-MacBook-Pro.local",
+    "packages": {
+      "ortools": "9.15.6755",
+      "qiskit": "2.6.2",
+      "qiskit-aer": "0.18.4",
+      "qiskit-algorithms": "0.4.0"
+    },
+    "python": "3.14.8",
+    "timestamp_utc": "2026-12-05T13:01:02.283245+00:00"
+  },
+  "provenance": {
+    "aer_max_qubits": 24,
+    "ceilings": [
+      1,
+      32
+    ],
+    "corpus": {
+      "corpus_id": "phase5-repair-aer-v1",
+      "source_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "version": 1
+    },
+    "corpus_path": "tests/fixtures/research/repair_study_v1.json",
+    "depths": [
+      1
+    ],
+    "evaluation_clock": "outage occurrence for replay cases, saved clock for saved states",
+    "policies": [
+      "direct_impact",
+      "dependency_aware"
+    ],
+    "qaoa_max_iter": 5,
+    "qaoa_seconds": 60.0,
+    "revision": "fb67c8869392d8ea112ed098330fd66ac8efadff",
+    "sample_tie_breaker": "lexicographic bitstring in placement-index order",
+    "seeds": [
+      42
+    ],
+    "shots": 128,
+    "solve_budget_seconds": 10.0,
+    "truth_scope": "first machine outage for replay cases, verbatim for saved states"
+  },
+  "references": {
+    "dependency_improvement": {
+      "assignments": [
+        {
+          "end": 2,
+          "frozen": false,
+          "job_id": "J",
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "setup_end": 1,
+          "setup_start": 1,
+          "setup_time": 0,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "frozen": false,
+          "job_id": "J",
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "setup_end": 3,
+          "setup_start": 3,
+          "setup_time": 0,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "frozen": false,
+          "job_id": "K",
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "setup_end": 0,
+          "setup_start": 0,
+          "setup_time": 0,
+          "start": 0,
+          "worker_id": "W1"
+        }
+      ],
+      "machine_reassignments": 1,
+      "operations_moved": 3,
+      "rejected_candidates": 0,
+      "status": "OPTIMAL",
+      "total_absolute_start_shift": 3,
+      "weighted_tardiness": 0
+    }
+  },
+  "results": [
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": null,
+      "depth": null,
+      "evaluation_minute": 0,
+      "machine_reassignments": 1,
+      "method": "full_cp_sat",
+      "operations_moved": 3,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "full_recovery",
+      "seed": null,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OPTIMAL",
+      "total_absolute_start_shift": 3,
+      "truth_through": 0,
+      "weighted_tardiness": 0
+    },
+    {
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "depth": null,
+      "evaluation_minute": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "machine_reassignments": null,
+      "method": "restricted_cp_sat",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": null,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "direct_impact",
+      "restricted_reference_status": "OVER_BUDGET",
+      "restricted_reference_tardiness": null,
+      "restricted_to_full_absolute_tardiness_gap": null,
+      "restricted_to_full_gap": null,
+      "seed": null,
+      "selected_operations": [
+        "a"
+      ],
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OVER_BUDGET",
+      "total_absolute_start_shift": null,
+      "truth_through": 0,
+      "weighted_tardiness": null
+    },
+    {
+      "absolute_tardiness_gap": null,
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "audit_rejects": 0,
+      "best_weighted_tardiness": null,
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "depth": null,
+      "encoded_feasible_rate": null,
+      "encoded_feasible_shots": null,
+      "evaluation_minute": 0,
+      "feasible_rate": null,
+      "feasible_shots": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 0,
+      "machine_reassignments": null,
+      "method": "classical",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": null,
+      "optimal_hit_rate": null,
+      "optimal_hits": null,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "direct_impact",
+      "qualified_gap": null,
+      "restricted_reference_status": "OVER_BUDGET",
+      "restricted_reference_tardiness": null,
+      "restricted_to_full_absolute_tardiness_gap": null,
+      "restricted_to_full_gap": null,
+      "seed": 42,
+      "selected_operations": [
+        "a"
+      ],
+      "shots": 0,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OVER_BUDGET",
+      "total_absolute_start_shift": null,
+      "truth_through": 0
+    },
+    {
+      "absolute_tardiness_gap": null,
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "audit_rejects": 0,
+      "best_weighted_tardiness": null,
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "depth": 1,
+      "encoded_feasible_rate": null,
+      "encoded_feasible_shots": null,
+      "evaluation_minute": 0,
+      "feasible_rate": null,
+      "feasible_shots": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 0,
+      "machine_reassignments": null,
+      "method": "qaoa",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": null,
+      "optimal_hit_rate": null,
+      "optimal_hits": null,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "direct_impact",
+      "qualified_gap": null,
+      "restricted_reference_status": "OVER_BUDGET",
+      "restricted_reference_tardiness": null,
+      "restricted_to_full_absolute_tardiness_gap": null,
+      "restricted_to_full_gap": null,
+      "seed": 42,
+      "selected_operations": [
+        "a"
+      ],
+      "shots": 0,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OVER_BUDGET",
+      "total_absolute_start_shift": null,
+      "truth_through": 0
+    },
+    {
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": null,
+      "evaluation_minute": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "machine_reassignments": 0,
+      "method": "restricted_cp_sat",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": 1,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "direct_impact",
+      "restricted_reference_status": "OPTIMAL",
+      "restricted_reference_tardiness": 2,
+      "restricted_to_full_absolute_tardiness_gap": 2,
+      "restricted_to_full_gap": null,
+      "seed": null,
+      "selected_operations": [
+        "a"
+      ],
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OPTIMAL",
+      "total_absolute_start_shift": 1,
+      "truth_through": 0,
+      "weighted_tardiness": 2
+    },
+    {
+      "absolute_tardiness_gap": 0,
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "audit_rejects": 0,
+      "best_weighted_tardiness": 2,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": null,
+      "encoded_feasible_rate": 1.0,
+      "encoded_feasible_shots": 128,
+      "evaluation_minute": 0,
+      "feasible_rate": 1.0,
+      "feasible_shots": 128,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 0,
+      "machine_reassignments": 1,
+      "method": "classical",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": 1,
+      "optimal_hit_rate": 1.0,
+      "optimal_hits": 128,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "direct_impact",
+      "qualified_gap": 0.0,
+      "restricted_reference_status": "OPTIMAL",
+      "restricted_reference_tardiness": 2,
+      "restricted_to_full_absolute_tardiness_gap": 2,
+      "restricted_to_full_gap": null,
+      "seed": 42,
+      "selected_operations": [
+        "a"
+      ],
+      "shots": 128,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OK",
+      "total_absolute_start_shift": 2,
+      "truth_through": 0
+    },
+    {
+      "absolute_tardiness_gap": 0,
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "audit_rejects": 0,
+      "best_weighted_tardiness": 2,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": 1,
+      "encoded_feasible_rate": 0.2734375,
+      "encoded_feasible_shots": 35,
+      "evaluation_minute": 0,
+      "feasible_rate": 0.2734375,
+      "feasible_shots": 35,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 93,
+      "machine_reassignments": 1,
+      "method": "qaoa",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": 1,
+      "optimal_hit_rate": 0.2734375,
+      "optimal_hits": 35,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "direct_impact",
+      "qualified_gap": 0.0,
+      "restricted_reference_status": "OPTIMAL",
+      "restricted_reference_tardiness": 2,
+      "restricted_to_full_absolute_tardiness_gap": 2,
+      "restricted_to_full_gap": null,
+      "seed": 42,
+      "selected_operations": [
+        "a"
+      ],
+      "shots": 128,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "ITERATION_LIMIT",
+      "total_absolute_start_shift": 2,
+      "truth_through": 0
+    },
+    {
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "depth": null,
+      "evaluation_minute": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "machine_reassignments": null,
+      "method": "restricted_cp_sat",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": null,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "dependency_aware",
+      "restricted_reference_status": "OVER_BUDGET",
+      "restricted_reference_tardiness": null,
+      "restricted_to_full_absolute_tardiness_gap": null,
+      "restricted_to_full_gap": null,
+      "seed": null,
+      "selected_operations": [
+        "a"
+      ],
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OVER_BUDGET",
+      "total_absolute_start_shift": null,
+      "truth_through": 0,
+      "weighted_tardiness": null
+    },
+    {
+      "absolute_tardiness_gap": null,
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "audit_rejects": 0,
+      "best_weighted_tardiness": null,
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "depth": null,
+      "encoded_feasible_rate": null,
+      "encoded_feasible_shots": null,
+      "evaluation_minute": 0,
+      "feasible_rate": null,
+      "feasible_shots": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 0,
+      "machine_reassignments": null,
+      "method": "classical",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": null,
+      "optimal_hit_rate": null,
+      "optimal_hits": null,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "dependency_aware",
+      "qualified_gap": null,
+      "restricted_reference_status": "OVER_BUDGET",
+      "restricted_reference_tardiness": null,
+      "restricted_to_full_absolute_tardiness_gap": null,
+      "restricted_to_full_gap": null,
+      "seed": 42,
+      "selected_operations": [
+        "a"
+      ],
+      "shots": 0,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OVER_BUDGET",
+      "total_absolute_start_shift": null,
+      "truth_through": 0
+    },
+    {
+      "absolute_tardiness_gap": null,
+      "actual_qubits": 4,
+      "allowed_placement_count": 4,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        }
+      ],
+      "audit_rejects": 0,
+      "best_weighted_tardiness": null,
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "depth": 1,
+      "encoded_feasible_rate": null,
+      "encoded_feasible_shots": null,
+      "evaluation_minute": 0,
+      "feasible_rate": null,
+      "feasible_shots": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 0,
+      "machine_reassignments": null,
+      "method": "qaoa",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": null,
+      "optimal_hit_rate": null,
+      "optimal_hits": null,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "dependency_aware",
+      "qualified_gap": null,
+      "restricted_reference_status": "OVER_BUDGET",
+      "restricted_reference_tardiness": null,
+      "restricted_to_full_absolute_tardiness_gap": null,
+      "restricted_to_full_gap": null,
+      "seed": 42,
+      "selected_operations": [
+        "a"
+      ],
+      "shots": 0,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OVER_BUDGET",
+      "total_absolute_start_shift": null,
+      "truth_through": 0
+    },
+    {
+      "actual_qubits": 24,
+      "allowed_placement_count": 24,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": "W1"
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": "W1"
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": "W1"
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": "W1"
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": "W1"
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": "W1"
+        }
+      ],
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": null,
+      "evaluation_minute": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "machine_reassignments": 1,
+      "method": "restricted_cp_sat",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": 3,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "dependency_aware",
+      "restricted_reference_status": "OPTIMAL",
+      "restricted_reference_tardiness": 0,
+      "restricted_to_full_absolute_tardiness_gap": 0,
+      "restricted_to_full_gap": 0.0,
+      "seed": null,
+      "selected_operations": [
+        "a",
+        "b",
+        "c"
+      ],
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OPTIMAL",
+      "total_absolute_start_shift": 3,
+      "truth_through": 0,
+      "weighted_tardiness": 0
+    },
+    {
+      "absolute_tardiness_gap": 0,
+      "actual_qubits": 24,
+      "allowed_placement_count": 24,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": "W1"
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": "W1"
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": "W1"
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": "W1"
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": "W1"
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": "W1"
+        }
+      ],
+      "audit_rejects": 93,
+      "best_weighted_tardiness": 0,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": null,
+      "encoded_feasible_rate": 0.2734375,
+      "encoded_feasible_shots": 35,
+      "evaluation_minute": 0,
+      "feasible_rate": 0.2734375,
+      "feasible_shots": 35,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 0,
+      "machine_reassignments": 1,
+      "method": "classical",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": 3,
+      "optimal_hit_rate": 0.015625,
+      "optimal_hits": 2,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "dependency_aware",
+      "qualified_gap": 0.0,
+      "restricted_reference_status": "OPTIMAL",
+      "restricted_reference_tardiness": 0,
+      "restricted_to_full_absolute_tardiness_gap": 0,
+      "restricted_to_full_gap": 0.0,
+      "seed": 42,
+      "selected_operations": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shots": 128,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "OK",
+      "total_absolute_start_shift": 4,
+      "truth_through": 0
+    },
+    {
+      "absolute_tardiness_gap": null,
+      "actual_qubits": 24,
+      "allowed_placement_count": 24,
+      "allowed_placements": [
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M1",
+          "operation_id": "a",
+          "processing_time": 2,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "a",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M1",
+          "operation_id": "b",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": null
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 0,
+          "worker_id": null
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 1,
+          "worker_id": null
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 2,
+          "worker_id": null
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 3,
+          "worker_id": null
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "b",
+          "processing_time": 2,
+          "start": 4,
+          "worker_id": null
+        },
+        {
+          "end": 1,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 0,
+          "worker_id": "W1"
+        },
+        {
+          "end": 2,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 1,
+          "worker_id": "W1"
+        },
+        {
+          "end": 3,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 2,
+          "worker_id": "W1"
+        },
+        {
+          "end": 4,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 3,
+          "worker_id": "W1"
+        },
+        {
+          "end": 5,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 4,
+          "worker_id": "W1"
+        },
+        {
+          "end": 6,
+          "machine_id": "M2",
+          "operation_id": "c",
+          "processing_time": 1,
+          "start": 5,
+          "worker_id": "W1"
+        }
+      ],
+      "audit_rejects": 0,
+      "best_weighted_tardiness": null,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": 1,
+      "encoded_feasible_rate": 0.0,
+      "encoded_feasible_shots": 0,
+      "evaluation_minute": 0,
+      "feasible_rate": 0.0,
+      "feasible_shots": 0,
+      "full_reference_status": "OPTIMAL",
+      "full_reference_tardiness": 0,
+      "invalid_bits": 128,
+      "machine_reassignments": null,
+      "method": "qaoa",
+      "omitted_qubo_constraints": [
+        "sequence_dependent_setups",
+        "time_phased_materials"
+      ],
+      "operations_moved": null,
+      "optimal_hit_rate": 0.0,
+      "optimal_hits": 0,
+      "outage_event": {
+        "at": 0,
+        "end": 2,
+        "event_id": "m1-outage",
+        "kind": "machine_down",
+        "known_at": null,
+        "operation_id": null,
+        "quantity": null,
+        "resource_id": "M1",
+        "sku": null,
+        "start": 0
+      },
+      "outage_intervals": {
+        "M1": [
+          {
+            "end": 2,
+            "start": 0
+          }
+        ]
+      },
+      "policy": "dependency_aware",
+      "qualified_gap": null,
+      "restricted_reference_status": "OPTIMAL",
+      "restricted_reference_tardiness": 0,
+      "restricted_to_full_absolute_tardiness_gap": 0,
+      "restricted_to_full_gap": 0.0,
+      "seed": 42,
+      "selected_operations": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shots": 128,
+      "snapshot_sha256": "79aed88ba4b10cd16fe0f437d449e29ffeb244f073d87a0096741db808faef98",
+      "source_fixture_sha256": "900db079a950d51ab10cf4d0681697c9302e64d357f83d0f1e5bb0a8d041842f",
+      "state_sha256": "6f6c1bf644427a0102f540dd1aec5340643158690375bd777129bbbd0747912c",
+      "status": "ITERATION_LIMIT",
+      "total_absolute_start_shift": null,
+      "truth_through": 0
+    }
+  ],
+  "schema_version": 1,
+  "timings": [
+    {
+      "case_id": "dependency_improvement",
+      "kind": "full_reference",
+      "neighborhood_seconds": 0.00010800000018207356,
+      "preparation_seconds": 0.00041037500341190025,
+      "reference_wall_seconds": 0.00281633400300052,
+      "solve_seconds": 0.002327709000383038,
+      "validation_seconds": 7.616599759785458e-05
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "kind": "restricted_reference",
+      "neighborhood_seconds": 4.533399624051526e-05,
+      "policy": "direct_impact",
+      "preparation_seconds": 0.0,
+      "reference_wall_seconds": 0.0,
+      "solve_seconds": 0.0,
+      "validation_seconds": 0.0
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "kind": "restricted_reference",
+      "neighborhood_seconds": 3.495800046948716e-05,
+      "policy": "direct_impact",
+      "preparation_seconds": 0.00012433299707481638,
+      "reference_wall_seconds": 0.00026591599453240633,
+      "solve_seconds": 0.00010095899779116735,
+      "validation_seconds": 3.8791004044469446e-05
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "kind": "qubo_encoding",
+      "policy": "direct_impact",
+      "preparation_seconds": 1.550000160932541e-05
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "kind": "qubo_calibration",
+      "policy": "direct_impact",
+      "preparation_seconds": 6.150000263005495e-05
+    },
+    {
+      "audit_seconds": 0.00011404100223444402,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": null,
+      "method": "classical",
+      "method_wall_seconds": 0.00018570799875305966,
+      "policy": "direct_impact",
+      "sampling_seconds": 7.166699651861563e-05,
+      "seed": 42
+    },
+    {
+      "audit_seconds": 0.00016554100147914141,
+      "build_seconds": 0.03670412499923259,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": 1,
+      "method": "qaoa",
+      "method_wall_seconds": 0.639292708998255,
+      "policy": "direct_impact",
+      "sampling_seconds": 0.0008312079953611828,
+      "seed": 42,
+      "solve_seconds": 0.010003791998315137
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 1,
+      "kind": "restricted_reference",
+      "neighborhood_seconds": 7.070800347719342e-05,
+      "policy": "dependency_aware",
+      "preparation_seconds": 0.0,
+      "reference_wall_seconds": 0.0,
+      "solve_seconds": 0.0,
+      "validation_seconds": 0.0
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "kind": "restricted_reference",
+      "neighborhood_seconds": 0.0001384999995934777,
+      "policy": "dependency_aware",
+      "preparation_seconds": 0.0003472500029602088,
+      "reference_wall_seconds": 0.0014713749988004565,
+      "solve_seconds": 0.0010693750009522773,
+      "validation_seconds": 5.287500243866816e-05
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "kind": "qubo_encoding",
+      "policy": "dependency_aware",
+      "preparation_seconds": 8.308299584314227e-05
+    },
+    {
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "kind": "qubo_calibration",
+      "policy": "dependency_aware",
+      "preparation_seconds": 40.016408834002505
+    },
+    {
+      "audit_seconds": 0.004399709003337193,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": null,
+      "method": "classical",
+      "method_wall_seconds": 0.0046632919984404,
+      "policy": "dependency_aware",
+      "sampling_seconds": 0.0002635829951032065,
+      "seed": 42
+    },
+    {
+      "audit_seconds": 0.0002932089992100373,
+      "build_seconds": 0.03541166599461576,
+      "case_id": "dependency_improvement",
+      "ceiling": 32,
+      "depth": 1,
+      "method": "qaoa",
+      "method_wall_seconds": 20.00010070799908,
+      "policy": "dependency_aware",
+      "sampling_seconds": 3.3213586659985594,
+      "seed": 42,
+      "solve_seconds": 16.64279812500172
+    }
+  ]
+}

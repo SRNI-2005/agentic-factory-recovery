@@ -10,6 +10,7 @@ from collections import defaultdict
 def check_solution(payload: dict, solution: dict) -> list[str]:
     violations: list[str] = []
     machines = set(payload["machines"])
+    reference_clock = payload.get("reference_clock")
 
     frozen_expected: dict[str, dict] = {}
     blocked: set[str] = set()
@@ -52,6 +53,9 @@ def check_solution(payload: dict, solution: dict) -> list[str]:
                     or a["end"] != exp["end"]):
                 violations.append(f"frozen drift on {oid_}")
             continue
+        if reference_clock is not None and a["start"] < reference_clock:
+            violations.append(
+                f"{oid_} starts at {a['start']} before recovery clock {reference_clock}")
         if a["machine_id"] not in machines:
             violations.append(
                 f"{oid_} assigned to unavailable machine {a['machine_id']}")

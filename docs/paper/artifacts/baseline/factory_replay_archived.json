@@ -1,0 +1,955 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "417c970670217c351e88",
+      "audit_scope": "latency_only",
+      "case_id": "case-01",
+      "client_mode": "scripted",
+      "clock_minute": 480,
+      "committed": true,
+      "event_id": "case-01",
+      "evidence_enabled": false,
+      "factory_baseline_hash": "0cf3aaa2bba4323cbc6248cfc2d41b44fbd7852d208e161659e771b38b4bef14",
+      "factory_state_sha256": "ba2b3dd93eaa0fb67e6e0a0a0def315ab75bf37daae140c34b6a4fbcc91dfd47",
+      "independent_valid": null,
+      "internal_gate": true,
+      "llm_calls": 1,
+      "node_timings": [
+        {
+          "ended_at": 0.019325125,
+          "node": "entry",
+          "started_at": 0.019324792
+        },
+        {
+          "ended_at": 0.041017959,
+          "node": "ingest",
+          "started_at": 0.019635417
+        },
+        {
+          "ended_at": 0.054889125,
+          "node": "machine_agent",
+          "started_at": 0.0413495
+        },
+        {
+          "ended_at": 0.079952084,
+          "node": "production_agent",
+          "started_at": 0.055228125
+        },
+        {
+          "ended_at": 0.11678975,
+          "node": "inventory_agent",
+          "started_at": 0.080332209
+        },
+        {
+          "ended_at": 0.117155792,
+          "node": "worker_agent",
+          "started_at": 0.117150292
+        },
+        {
+          "ended_at": 0.117354834,
+          "node": "strategy",
+          "started_at": 0.117350167
+        },
+        {
+          "ended_at": 0.155568084,
+          "node": "manager_compile",
+          "started_at": 0.117581917
+        },
+        {
+          "ended_at": 0.470176917,
+          "node": "solve_node",
+          "started_at": 0.155977542
+        },
+        {
+          "ended_at": 0.470912417,
+          "node": "gate_node",
+          "started_at": 0.47081525
+        },
+        {
+          "ended_at": 0.544175792,
+          "node": "commit_node",
+          "started_at": 0.471177292
+        },
+        {
+          "ended_at": 0.618235042,
+          "node": "verify_node",
+          "started_at": 0.544547
+        },
+        {
+          "ended_at": 0.660453834,
+          "node": "explain_node",
+          "started_at": 0.618625625
+        }
+      ],
+      "operation_count": 168,
+      "outcome": "COMMITTED",
+      "policy": "structured",
+      "recovery_eligible": true,
+      "repeat": 0,
+      "responses": [
+        {
+          "completion_sha256": "77a0dac5b99255730b5392ebb5e1a5e02b3342d4443ef90645c03502560d3d35",
+          "role": "explanation",
+          "source": "scripted"
+        }
+      ],
+      "run_id": 101,
+      "scope": "factory",
+      "seed": 221241674,
+      "solver_call_settings": [
+        {
+          "alpha": 1.0,
+          "beta": 1.0,
+          "deterministic_time_limit": 0.5,
+          "normalize_objectives": true,
+          "num_search_workers": 1,
+          "random_seed": 221241674,
+          "time_limit_seconds": 20
+        }
+      ],
+      "solver_calls": 1,
+      "solver_configuration": {
+        "deterministic_time_limit": 0.5,
+        "num_search_workers": 1,
+        "random_seed": 221241674,
+        "time_limit_seconds": 20
+      },
+      "solver_status": "OPTIMAL",
+      "status": "COMMITTED",
+      "time_to_commit_seconds": 0.544175792,
+      "trajectory_id": "base",
+      "translated": {
+        "estimated_downtime": 45,
+        "event_type": "FAILURE",
+        "kind": "MACHINE",
+        "machine_id": "M2",
+        "narrative_excerpt": "M2 spindle making loud knocking, we stopped it",
+        "occurred_at": 480,
+        "severity": "MEDIUM"
+      },
+      "underlying_case_id": "case-01",
+      "validation_error": null,
+      "wall_seconds": 0.661489
+    },
+    {
+      "attempt_id": "3011f65024daf1646ee0",
+      "audit_scope": "latency_only",
+      "case_id": "case-01",
+      "client_mode": "scripted",
+      "clock_minute": 480,
+      "committed": true,
+      "event_id": "case-01",
+      "evidence_enabled": false,
+      "factory_baseline_hash": "0cf3aaa2bba4323cbc6248cfc2d41b44fbd7852d208e161659e771b38b4bef14",
+      "factory_state_sha256": "ba2b3dd93eaa0fb67e6e0a0a0def315ab75bf37daae140c34b6a4fbcc91dfd47",
+      "independent_valid": null,
+      "internal_gate": true,
+      "llm_calls": 1,
+      "node_timings": [
+        {
+          "ended_at": 0.0172465,
+          "node": "entry",
+          "started_at": 0.017246166
+        },
+        {
+          "ended_at": 0.032759625,
+          "node": "translate",
+          "started_at": 0.017479083
+        },
+        {
+          "ended_at": 0.051764708,
+          "node": "ingest",
+          "started_at": 0.033104
+        },
+        {
+          "ended_at": 0.065287083,
+          "node": "machine_agent",
+          "started_at": 0.052103875
+        },
+        {
+          "ended_at": 0.08694625,
+          "node": "production_agent",
+          "started_at": 0.065595208
+        },
+        {
+          "ended_at": 0.121613,
+          "node": "inventory_agent",
+          "started_at": 0.087314333
+        },
+        {
+          "ended_at": 0.121967125,
+          "node": "worker_agent",
+          "started_at": 0.121961416
+        },
+        {
+          "ended_at": 0.122132833,
+          "node": "strategy",
+          "started_at": 0.12212875
+        },
+        {
+          "ended_at": 0.163030916,
+          "node": "manager_compile",
+          "started_at": 0.1223465
+        },
+        {
+          "ended_at": 0.163508583,
+          "node": "solve_node",
+          "started_at": 0.1634095
+        },
+        {
+          "ended_at": 0.163834958,
+          "node": "gate_node",
+          "started_at": 0.163735291
+        },
+        {
+          "ended_at": 0.220003875,
+          "node": "commit_node",
+          "started_at": 0.164079125
+        },
+        {
+          "ended_at": 0.239712875,
+          "node": "verify_node",
+          "started_at": 0.220344916
+        },
+        {
+          "ended_at": 0.280207208,
+          "node": "explain_node",
+          "started_at": 0.240098416
+        }
+      ],
+      "operation_count": 168,
+      "outcome": "COMMITTED",
+      "policy": "deterministic_text",
+      "recovery_eligible": true,
+      "repeat": 0,
+      "responses": [
+        {
+          "completion_sha256": "a0ebb6256dde27b805272649985fcedfed4b3e2cf8927ba2a1f6b14643dc837c",
+          "role": "deterministic",
+          "source": "deterministic"
+        },
+        {
+          "completion_sha256": "77a0dac5b99255730b5392ebb5e1a5e02b3342d4443ef90645c03502560d3d35",
+          "role": "explanation",
+          "source": "scripted"
+        }
+      ],
+      "run_id": 102,
+      "scope": "factory",
+      "seed": 221241674,
+      "solver_call_settings": [
+        {
+          "alpha": 1.0,
+          "beta": 1.0,
+          "deterministic_time_limit": 0.5,
+          "normalize_objectives": true,
+          "num_search_workers": 1,
+          "random_seed": 221241674,
+          "time_limit_seconds": 20
+        }
+      ],
+      "solver_calls": 1,
+      "solver_configuration": {
+        "deterministic_time_limit": 0.5,
+        "num_search_workers": 1,
+        "random_seed": 221241674,
+        "time_limit_seconds": 20
+      },
+      "solver_status": "OPTIMAL",
+      "status": "COMMITTED",
+      "time_to_commit_seconds": 0.220003875,
+      "trajectory_id": "base",
+      "translated": {
+        "estimated_downtime": null,
+        "event_type": "FAILURE",
+        "kind": "MACHINE",
+        "machine_id": "M2",
+        "narrative_excerpt": "M2 spindle making loud knocking, we stopped it",
+        "occurred_at": 480,
+        "severity": "HIGH"
+      },
+      "underlying_case_id": "case-01",
+      "validation_error": null,
+      "wall_seconds": 0.281243
+    },
+    {
+      "attempt_id": "797498692967ef141726",
+      "audit_scope": "latency_only",
+      "case_id": "case-01",
+      "client_mode": "scripted",
+      "clock_minute": 480,
+      "committed": true,
+      "event_id": "case-01",
+      "evidence_enabled": false,
+      "factory_baseline_hash": "0cf3aaa2bba4323cbc6248cfc2d41b44fbd7852d208e161659e771b38b4bef14",
+      "factory_state_sha256": "ba2b3dd93eaa0fb67e6e0a0a0def315ab75bf37daae140c34b6a4fbcc91dfd47",
+      "independent_valid": null,
+      "internal_gate": true,
+      "llm_calls": 2,
+      "node_timings": [
+        {
+          "ended_at": 0.017377625,
+          "node": "entry",
+          "started_at": 0.017377041
+        },
+        {
+          "ended_at": 0.031780916,
+          "node": "translate",
+          "started_at": 0.017629291
+        },
+        {
+          "ended_at": 0.052168375,
+          "node": "ingest",
+          "started_at": 0.032108791
+        },
+        {
+          "ended_at": 0.065622125,
+          "node": "machine_agent",
+          "started_at": 0.052500875
+        },
+        {
+          "ended_at": 0.087443666,
+          "node": "production_agent",
+          "started_at": 0.065946791
+        },
+        {
+          "ended_at": 0.123854125,
+          "node": "inventory_agent",
+          "started_at": 0.087802
+        },
+        {
+          "ended_at": 0.124201958,
+          "node": "worker_agent",
+          "started_at": 0.124196916
+        },
+        {
+          "ended_at": 0.124380375,
+          "node": "strategy",
+          "started_at": 0.124374791
+        },
+        {
+          "ended_at": 0.217169416,
+          "node": "manager_compile",
+          "started_at": 0.124688375
+        },
+        {
+          "ended_at": 0.217702083,
+          "node": "solve_node",
+          "started_at": 0.217585833
+        },
+        {
+          "ended_at": 0.218024416,
+          "node": "gate_node",
+          "started_at": 0.217918375
+        },
+        {
+          "ended_at": 0.275972333,
+          "node": "commit_node",
+          "started_at": 0.218259666
+        },
+        {
+          "ended_at": 0.29759975,
+          "node": "verify_node",
+          "started_at": 0.276317583
+        },
+        {
+          "ended_at": 0.338763166,
+          "node": "explain_node",
+          "started_at": 0.29800625
+        }
+      ],
+      "operation_count": 168,
+      "outcome": "COMMITTED",
+      "policy": "llm_translation",
+      "recovery_eligible": true,
+      "repeat": 0,
+      "responses": [
+        {
+          "completion_sha256": "3cc9c2ff670744eb735a3a2b7e7b69426fd7fc1e684755bc1822c18dac220f05",
+          "role": "translation",
+          "source": "scripted"
+        },
+        {
+          "completion_sha256": "77a0dac5b99255730b5392ebb5e1a5e02b3342d4443ef90645c03502560d3d35",
+          "role": "explanation",
+          "source": "scripted"
+        }
+      ],
+      "run_id": 103,
+      "scope": "factory",
+      "seed": 221241674,
+      "solver_call_settings": [
+        {
+          "alpha": 1.0,
+          "beta": 1.0,
+          "deterministic_time_limit": 0.5,
+          "normalize_objectives": true,
+          "num_search_workers": 1,
+          "random_seed": 221241674,
+          "time_limit_seconds": 20
+        }
+      ],
+      "solver_calls": 1,
+      "solver_configuration": {
+        "deterministic_time_limit": 0.5,
+        "num_search_workers": 1,
+        "random_seed": 221241674,
+        "time_limit_seconds": 20
+      },
+      "solver_status": "OPTIMAL",
+      "status": "COMMITTED",
+      "time_to_commit_seconds": 0.275972333,
+      "trajectory_id": "base",
+      "translated": {
+        "estimated_downtime": 45,
+        "event_type": "FAILURE",
+        "kind": "MACHINE",
+        "machine_id": "M2",
+        "narrative_excerpt": "M2 spindle making loud knocking, we stopped it",
+        "occurred_at": 480,
+        "severity": "HIGH"
+      },
+      "underlying_case_id": "case-01",
+      "validation_error": null,
+      "wall_seconds": 0.339859
+    },
+    {
+      "attempt_id": "61079e13c23f27aa5116",
+      "audit_scope": "latency_only",
+      "case_id": "case-01",
+      "client_mode": "scripted",
+      "clock_minute": 480,
+      "committed": true,
+      "event_id": "case-01",
+      "evidence_enabled": false,
+      "factory_baseline_hash": "0cf3aaa2bba4323cbc6248cfc2d41b44fbd7852d208e161659e771b38b4bef14",
+      "factory_state_sha256": "ba2b3dd93eaa0fb67e6e0a0a0def315ab75bf37daae140c34b6a4fbcc91dfd47",
+      "independent_valid": null,
+      "internal_gate": true,
+      "llm_calls": 3,
+      "node_timings": [
+        {
+          "ended_at": 0.017683,
+          "node": "entry",
+          "started_at": 0.017682708
+        },
+        {
+          "ended_at": 0.033252625,
+          "node": "translate",
+          "started_at": 0.01792175
+        },
+        {
+          "ended_at": 0.053844541,
+          "node": "ingest",
+          "started_at": 0.03360175
+        },
+        {
+          "ended_at": 0.067432166,
+          "node": "machine_agent",
+          "started_at": 0.05418775
+        },
+        {
+          "ended_at": 0.089941791,
+          "node": "production_agent",
+          "started_at": 0.067756666
+        },
+        {
+          "ended_at": 0.126162416,
+          "node": "inventory_agent",
+          "started_at": 0.090295416
+        },
+        {
+          "ended_at": 0.126511125,
+          "node": "worker_agent",
+          "started_at": 0.126506375
+        },
+        {
+          "ended_at": 0.1268875,
+          "node": "strategy",
+          "started_at": 0.12666725
+        },
+        {
+          "ended_at": 0.167579458,
+          "node": "manager_compile",
+          "started_at": 0.127191083
+        },
+        {
+          "ended_at": 0.168071875,
+          "node": "solve_node",
+          "started_at": 0.167972375
+        },
+        {
+          "ended_at": 0.168409666,
+          "node": "gate_node",
+          "started_at": 0.168308875
+        },
+        {
+          "ended_at": 0.22602925,
+          "node": "commit_node",
+          "started_at": 0.168651083
+        },
+        {
+          "ended_at": 0.246917041,
+          "node": "verify_node",
+          "started_at": 0.226408625
+        },
+        {
+          "ended_at": 0.2865125,
+          "node": "explain_node",
+          "started_at": 0.247295375
+        }
+      ],
+      "operation_count": 168,
+      "outcome": "COMMITTED",
+      "policy": "full_llm",
+      "recovery_eligible": true,
+      "repeat": 0,
+      "responses": [
+        {
+          "completion_sha256": "3cc9c2ff670744eb735a3a2b7e7b69426fd7fc1e684755bc1822c18dac220f05",
+          "role": "translation",
+          "source": "scripted"
+        },
+        {
+          "completion_sha256": "e06bfbd2e5a4c60f3b24571e0947e0f36ec6e0688d6956389104347c0bd05a43",
+          "role": "strategy",
+          "source": "scripted"
+        },
+        {
+          "completion_sha256": "77a0dac5b99255730b5392ebb5e1a5e02b3342d4443ef90645c03502560d3d35",
+          "role": "explanation",
+          "source": "scripted"
+        }
+      ],
+      "run_id": 104,
+      "scope": "factory",
+      "seed": 221241674,
+      "solver_call_settings": [
+        {
+          "alpha": 1.0,
+          "beta": 1.0,
+          "deterministic_time_limit": 0.5,
+          "normalize_objectives": true,
+          "num_search_workers": 1,
+          "random_seed": 221241674,
+          "time_limit_seconds": 20
+        }
+      ],
+      "solver_calls": 1,
+      "solver_configuration": {
+        "deterministic_time_limit": 0.5,
+        "num_search_workers": 1,
+        "random_seed": 221241674,
+        "time_limit_seconds": 20
+      },
+      "solver_status": "OPTIMAL",
+      "status": "COMMITTED",
+      "time_to_commit_seconds": 0.22602925,
+      "trajectory_id": "base",
+      "translated": {
+        "estimated_downtime": 45,
+        "event_type": "FAILURE",
+        "kind": "MACHINE",
+        "machine_id": "M2",
+        "narrative_excerpt": "M2 spindle making loud knocking, we stopped it",
+        "occurred_at": 480,
+        "severity": "HIGH"
+      },
+      "underlying_case_id": "case-01",
+      "validation_error": null,
+      "wall_seconds": 0.287445
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "case-01",
+      "scenario_seed": null,
+      "snapshot_sha256": null,
+      "underlying_case_id": "case-01"
+    }
+  ],
+  "environment": {
+    "host": "Sreenivaass-MacBook-Pro.local",
+    "packages": {
+      "langchain-google-genai": "4.3.5",
+      "langchain-openai": "1.6.0",
+      "langgraph": "1.2.11",
+      "ortools": "9.15.6755",
+      "psycopg": "3.3.4",
+      "sqlalchemy": "2.0.52"
+    },
+    "python": "3.14.8",
+    "timestamp_utc": "2026-12-04T19:30:32.468091+00:00"
+  },
+  "evidence_effect_by_case": [],
+  "evidence_pairs": [],
+  "factory_start": {
+    "baseline_configuration": {
+      "alpha": 1.0,
+      "beta": 1.0,
+      "deterministic_time_limit": 10.0,
+      "normalize_objectives": true,
+      "num_search_workers": 1,
+      "random_seed": 42,
+      "time_limit_seconds": 120
+    },
+    "baseline_payload_sha256": "0cf3aaa2bba4323cbc6248cfc2d41b44fbd7852d208e161659e771b38b4bef14",
+    "replay_deterministic_time_limit": 0.5,
+    "scenario_seed": 42,
+    "source": "factory_demo_01",
+    "source_checksum": null,
+    "state_sha256": "ba2b3dd93eaa0fb67e6e0a0a0def315ab75bf37daae140c34b6a4fbcc91dfd47"
+  },
+  "paired": [
+    {
+      "case_id": "case-01",
+      "clock_minutes": {
+        "deterministic_text": 480,
+        "full_llm": 480,
+        "llm_translation": 480,
+        "structured": 480
+      },
+      "differences_vs_structured": {
+        "deferred_count": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        },
+        "incorrect_commit": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        },
+        "operations_moved": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        },
+        "time_to_commit_seconds": {
+          "deterministic_text": -0.32417191700000003,
+          "full_llm": -0.31814654200000003,
+          "llm_translation": -0.268203459,
+          "structured": 0.0
+        },
+        "wall_seconds": {
+          "deterministic_text": -0.380246,
+          "full_llm": -0.374044,
+          "llm_translation": -0.32162999999999997,
+          "structured": 0.0
+        },
+        "weighted_tardiness": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        }
+      },
+      "event_id": "case-01",
+      "evidence_enabled": false,
+      "match_status": {
+        "deterministic_text": "matched",
+        "full_llm": "matched",
+        "llm_translation": "matched",
+        "structured": "reference"
+      },
+      "metrics": {
+        "deferred_count": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        },
+        "incorrect_commit": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        },
+        "operations_moved": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        },
+        "time_to_commit_seconds": {
+          "deterministic_text": 0.220003875,
+          "full_llm": 0.22602925,
+          "llm_translation": 0.275972333,
+          "structured": 0.544175792
+        },
+        "wall_seconds": {
+          "deterministic_text": 0.281243,
+          "full_llm": 0.287445,
+          "llm_translation": 0.339859,
+          "structured": 0.661489
+        },
+        "weighted_tardiness": {
+          "deterministic_text": null,
+          "full_llm": null,
+          "llm_translation": null,
+          "structured": null
+        }
+      },
+      "outcomes": {
+        "deterministic_text": "COMMITTED",
+        "full_llm": "COMMITTED",
+        "llm_translation": "COMMITTED",
+        "structured": "COMMITTED"
+      },
+      "repeat": 0,
+      "trajectory_id": "base",
+      "underlying_case_id": "case-01"
+    }
+  ],
+  "paired_by_case": [
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": -0.32417191700000003
+      },
+      "evidence_enabled": false,
+      "mean_difference": -0.32417191700000003,
+      "metric": "time_to_commit_seconds",
+      "policy": "deterministic_text"
+    },
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": -0.31814654200000003
+      },
+      "evidence_enabled": false,
+      "mean_difference": -0.31814654200000003,
+      "metric": "time_to_commit_seconds",
+      "policy": "full_llm"
+    },
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": -0.268203459
+      },
+      "evidence_enabled": false,
+      "mean_difference": -0.268203459,
+      "metric": "time_to_commit_seconds",
+      "policy": "llm_translation"
+    },
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": 0.0
+      },
+      "evidence_enabled": false,
+      "mean_difference": 0.0,
+      "metric": "time_to_commit_seconds",
+      "policy": "structured"
+    },
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": -0.380246
+      },
+      "evidence_enabled": false,
+      "mean_difference": -0.380246,
+      "metric": "wall_seconds",
+      "policy": "deterministic_text"
+    },
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": -0.374044
+      },
+      "evidence_enabled": false,
+      "mean_difference": -0.374044,
+      "metric": "wall_seconds",
+      "policy": "full_llm"
+    },
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": -0.32162999999999997
+      },
+      "evidence_enabled": false,
+      "mean_difference": -0.32162999999999997,
+      "metric": "wall_seconds",
+      "policy": "llm_translation"
+    },
+    {
+      "bootstrap_95": null,
+      "case_count": 1,
+      "case_means": {
+        "case-01": 0.0
+      },
+      "evidence_enabled": false,
+      "mean_difference": 0.0,
+      "metric": "wall_seconds",
+      "policy": "structured"
+    }
+  ],
+  "provenance": {
+    "case_limit": 1,
+    "cases_sha256": "c87f3609d86cc85c7babdbdba2f4becb26db1c1dd749cec301fafd609244bd65",
+    "corpus_path": "data/corpus/fidelity-seed42",
+    "solve_budget_seconds": 20,
+    "split": null
+  },
+  "schema_version": 1,
+  "scope": {
+    "factory": 168
+  },
+  "settings": {
+    "client_mode": "scripted",
+    "evidence_modes": [
+      false
+    ],
+    "policies": [
+      "structured",
+      "deterministic_text",
+      "llm_translation",
+      "full_llm"
+    ],
+    "repeats": 1,
+    "seed": 17
+  },
+  "stable_attempts_sha256": "74417d69250b05a37decc34f4b863ed6ed07468ed3bba77748b5671db38440a9",
+  "summary": {
+    "abstentions": 0,
+    "adapter_failures": 0,
+    "attempts": 4,
+    "audited_commits": 0,
+    "clarifications": 0,
+    "classified_attempts": 0,
+    "commits": 4,
+    "eligible_recoveries": 4,
+    "failed_solves": 0,
+    "incorrect_commits": null,
+    "incorrect_per_attempt": null,
+    "incorrect_per_commit": null,
+    "invalid_translations": 0,
+    "missing_inputs": 0,
+    "required_clarifications": 0,
+    "rows": 4,
+    "unknown_commit_audits": null,
+    "unnecessary_clarifications": 0
+  },
+  "summary_by_evidence": {
+    "False": {
+      "abstentions": 0,
+      "adapter_failures": 0,
+      "attempts": 4,
+      "audited_commits": 0,
+      "clarifications": 0,
+      "classified_attempts": 0,
+      "commits": 4,
+      "eligible_recoveries": 4,
+      "failed_solves": 0,
+      "incorrect_commits": null,
+      "incorrect_per_attempt": null,
+      "incorrect_per_commit": null,
+      "invalid_translations": 0,
+      "missing_inputs": 0,
+      "required_clarifications": 0,
+      "rows": 4,
+      "unknown_commit_audits": null,
+      "unnecessary_clarifications": 0
+    }
+  },
+  "summary_by_policy": {
+    "deterministic_text": {
+      "False": {
+        "abstentions": 0,
+        "adapter_failures": 0,
+        "attempts": 1,
+        "audited_commits": 0,
+        "clarifications": 0,
+        "classified_attempts": 0,
+        "commits": 1,
+        "eligible_recoveries": 1,
+        "failed_solves": 0,
+        "incorrect_commits": null,
+        "incorrect_per_attempt": null,
+        "incorrect_per_commit": null,
+        "invalid_translations": 0,
+        "missing_inputs": 0,
+        "required_clarifications": 0,
+        "rows": 1,
+        "unknown_commit_audits": null,
+        "unnecessary_clarifications": 0
+      }
+    },
+    "full_llm": {
+      "False": {
+        "abstentions": 0,
+        "adapter_failures": 0,
+        "attempts": 1,
+        "audited_commits": 0,
+        "clarifications": 0,
+        "classified_attempts": 0,
+        "commits": 1,
+        "eligible_recoveries": 1,
+        "failed_solves": 0,
+        "incorrect_commits": null,
+        "incorrect_per_attempt": null,
+        "incorrect_per_commit": null,
+        "invalid_translations": 0,
+        "missing_inputs": 0,
+        "required_clarifications": 0,
+        "rows": 1,
+        "unknown_commit_audits": null,
+        "unnecessary_clarifications": 0
+      }
+    },
+    "llm_translation": {
+      "False": {
+        "abstentions": 0,
+        "adapter_failures": 0,
+        "attempts": 1,
+        "audited_commits": 0,
+        "clarifications": 0,
+        "classified_attempts": 0,
+        "commits": 1,
+        "eligible_recoveries": 1,
+        "failed_solves": 0,
+        "incorrect_commits": null,
+        "incorrect_per_attempt": null,
+        "incorrect_per_commit": null,
+        "invalid_translations": 0,
+        "missing_inputs": 0,
+        "required_clarifications": 0,
+        "rows": 1,
+        "unknown_commit_audits": null,
+        "unnecessary_clarifications": 0
+      }
+    },
+    "structured": {
+      "False": {
+        "abstentions": 0,
+        "adapter_failures": 0,
+        "attempts": 1,
+        "audited_commits": 0,
+        "clarifications": 0,
+        "classified_attempts": 0,
+        "commits": 1,
+        "eligible_recoveries": 1,
+        "failed_solves": 0,
+        "incorrect_commits": null,
+        "incorrect_per_attempt": null,
+        "incorrect_per_commit": null,
+        "invalid_translations": 0,
+        "missing_inputs": 0,
+        "required_clarifications": 0,
+        "rows": 1,
+        "unknown_commit_audits": null,
+        "unnecessary_clarifications": 0
+      }
+    }
+  }
+}

@@ -48,6 +48,16 @@ def test_clean_solution_passes():
     assert check_solution(_payload(), _solution()) == []
 
 
+def test_clock_rejects_new_work_in_the_past_but_allows_frozen_history():
+    payload = {**_payload(), "reference_clock": 12}
+    solution = _solution()
+    assert check_solution(payload, solution) == [
+        "J1-O2 starts at 10 before recovery clock 12",
+    ]
+    solution["assignments"][1].update(start=12, end=17)
+    assert check_solution(payload, solution) == []
+
+
 def test_frozen_drift_detected():
     sol = _solution()
     sol["assignments"][0]["start"] = 1

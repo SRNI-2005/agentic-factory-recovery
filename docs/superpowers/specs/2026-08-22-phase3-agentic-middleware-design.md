@@ -177,6 +177,8 @@ Each round:
 
 Cap exhaustion yields an empty candidate list: the run degrades to a baseline-equivalent solve, never to a failure.
 
+> **Amendment 2026-12-02:** Only the deterministic material-reactive procedure can propose an actionable `SUSPEND_JOB`. A model-authored suspension is audited as `INVALID` with reason `suspension_requires_material_recovery`. The manager applies a deterministic suspension only if it passes the existing job and history checks.
+
 **Material-reactive duty *(Amendment 2026-08-24)*:** when the incoming state carries `MATERIAL_SHORTFALL` warnings or a material-driven `INFEASIBLE` result (§3.1 back-edges), the strategist executes a fixed procedure, not free-form reasoning:
 
 1. Identify the contested SKU(s) from the structured warning fields (`material_sku`, `total_supply`, `total_demand`).
@@ -243,6 +245,8 @@ Before the committer writes anything, the solution JSON must satisfy all invaria
 - Blocked operations do not appear in the schedule.
 
 Gate failure → no commit; the run is recorded as `GATE_FAILED`.
+
+> **Amendment 2026-12-02:** For recovery payloads with a `reference_clock`, every new processing start must be at or after that minute. The cockpit accepts the current factory minute from the operator. The gate and post-commit verifier use the same persisted clock and preserve frozen assignments.
 
 ### 6.3 Post-Commit Verifier
 

@@ -25,6 +25,10 @@ class InterruptQueue:
             raise ValueError("empty narrative")
         self._pending.append(str(narrative).strip())
 
+    @property
+    def remaining(self) -> int:
+        return len(self._pending)
+
     def pop(self, t: int) -> str | None:
         if self._pending:
             return self._pending.popleft()

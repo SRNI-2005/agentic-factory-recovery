@@ -26,6 +26,7 @@ def _make_st():
     st.chat_message = MagicMock(return_value=MagicMock(
         __enter__=lambda s: s, __exit__=MagicMock(return_value=False)))
     st.chat_input = MagicMock(return_value=None)
+    st.number_input = MagicMock(return_value=0)
     st.status = MagicMock(return_value=MagicMock(
         __enter__=lambda s: s,
         __exit__=MagicMock(return_value=False),
@@ -156,6 +157,7 @@ def test_render_committed_recovery():
     st = _install_st(_make_st())
     st.session_state = {"instance": "demo"}
     st.chat_input = MagicMock(return_value="Machine M1 failed")
+    st.number_input.return_value = 120
 
     mock_solution = {
         "makespan": 120, "total_tardiness": 5, "status": "OPTIMAL"
@@ -186,8 +188,6 @@ def test_render_committed_recovery():
     try:
         with patch("coe.agents.llm_client.require_llm_config"), \
              patch("coe.config.get_settings"), \
-             patch("coe.dashboard.pages.cockpit._derive_reference_clock",
-                   return_value=0), \
              patch("coe.agents.graph.execute_recovery_streaming",
                    side_effect=_fake_streaming) as mock_exec, \
              patch("coe.dashboard.pages.cockpit._render_explanation"), \
@@ -197,7 +197,7 @@ def test_render_committed_recovery():
 
         mock_exec.assert_called_once_with(
             "demo", trigger="CLI", narrative="Machine M1 failed",
-            reference_clock=0,
+            reference_clock=120,
         )
         assert len(st.session_state["cockpit_messages"]) == 2
         assert st.session_state["cockpit_messages"][0]["role"] == "user"
@@ -229,8 +229,6 @@ def test_render_unknown_outcome():
     try:
         with patch("coe.agents.llm_client.require_llm_config"), \
              patch("coe.config.get_settings"), \
-             patch("coe.dashboard.pages.cockpit._derive_reference_clock",
-                   return_value=0), \
              patch("coe.agents.graph.execute_recovery_streaming",
                    side_effect=_fake_streaming), \
              patch("coe.dashboard.pages.cockpit._fetch_active_entries",
@@ -266,8 +264,6 @@ def test_render_infeasible_outcome():
     try:
         with patch("coe.agents.llm_client.require_llm_config"), \
              patch("coe.config.get_settings"), \
-             patch("coe.dashboard.pages.cockpit._derive_reference_clock",
-                   return_value=0), \
              patch("coe.agents.graph.execute_recovery_streaming",
                    side_effect=_fake_streaming), \
              patch("coe.dashboard.pages.cockpit._fetch_active_entries",
@@ -305,8 +301,6 @@ def test_render_no_explanation():
     try:
         with patch("coe.agents.llm_client.require_llm_config"), \
              patch("coe.config.get_settings"), \
-             patch("coe.dashboard.pages.cockpit._derive_reference_clock",
-                   return_value=0), \
              patch("coe.agents.graph.execute_recovery_streaming",
                    side_effect=_fake_streaming), \
              patch("coe.dashboard.pages.cockpit._fetch_active_entries",
@@ -401,8 +395,6 @@ def test_streaming_feed_renders_progressive_lines():
     try:
         with patch("coe.agents.llm_client.require_llm_config"), \
              patch("coe.config.get_settings"), \
-             patch("coe.dashboard.pages.cockpit._derive_reference_clock",
-                   return_value=0), \
              patch("coe.agents.graph.execute_recovery_streaming",
                    side_effect=_fake_streaming), \
              patch("coe.dashboard.pages.cockpit._fetch_active_entries",
@@ -443,8 +435,6 @@ def test_streaming_unknown_preserves_budget_starved_info():
     try:
         with patch("coe.agents.llm_client.require_llm_config"), \
              patch("coe.config.get_settings"), \
-             patch("coe.dashboard.pages.cockpit._derive_reference_clock",
-                   return_value=0), \
              patch("coe.agents.graph.execute_recovery_streaming",
                    side_effect=_fake_streaming), \
              patch("coe.dashboard.pages.cockpit._fetch_active_entries",

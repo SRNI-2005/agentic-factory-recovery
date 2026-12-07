@@ -1,0 +1,234 @@
+\section{Input, State, and Output Transformations}
+\label{app:transformations}
+
+\subsection{Source Import and Scenario Construction}
+
+The Brandimarte importer reads the job count, machine count,
+and ordered operations, with a machine--time pair for each
+alternative. The worker-flexibility importer reads a worker--time
+list for each machine alternative and stores every eligible triple
+$(i,m,w)$. The machine-level duration of an imported alternative
+is $p_{im}=\min_w p_{imw}$. The GASS importer extracts machine and
+setup parameters, process codes and ordered routings, product
+attributes, and order profiles from separate workbook tables.
+Factory configuration workbooks use a separate path. It parses
+the normalized sheet rows, validates their identifiers and
+cross-sheet references, and applies the configuration to a fork
+of the source instance. It replaces dependent configuration rows
+before replacing the rows they reference and preserves scheduled
+operations that the workbook cannot safely remove.
+Repeated imports of the same named source and checksum reuse the
+source instance. Invalid references or malformed source records
+fail validation before the import is committed.
+
+The synthetic scenario transformation proceeds in this order:
+\begin{enumerate}
+\item For each job, draw an operation count from the empirical
+      count list. For each operation, draw a machine-alternative
+      count, cap it at the installed machine count, and sample
+      that many distinct machines. Draw a duration independently
+      from the source duration pool for each sampled alternative.
+\item Generate job release times, due dates, and priorities.
+      Sample eligible workers for each machine alternative and
+      assign each worker a calendar and each eligible triple a
+      processing duration.
+\item Assign job families and generate the setup table, place
+      nonoverlapping maintenance intervals, generate operation
+      material requirements and receipts, and verify the time
+      units and interval domains before committing the scenario.
+\end{enumerate}
+Operations, job attributes, workers, setup families, maintenance,
+and materials draw from independent pseudorandom streams initialized
+with $s,s+1,\ldots,s+5$ for seed $s$. For each synthetic job, let
+$r_j$ be uniformly drawn from $\{0,\ldots,240\}$,
+$\lambda_j$ from $[1.5,3]$, and the priority from $\{1,\ldots,5\}$.
+Let $M_i$ be the sampled machine alternatives of operation $i$.
+The due date and worker-adjusted duration are
+\begin{align}
+\overline p_i&=\frac{1}{|M_i|}\sum_{m\in M_i}p_{im},\\
+d_j&=r_j+\max\{1,\operatorname{round}(\lambda_j
+                      \textstyle\sum_{i\in j}\overline p_i)\},\\
+p_{imw}&=\max\{1,\operatorname{round}(\eta_{imw}p_{im})\},
+\qquad \eta_{imw}\sim U[0.9,1.15].
+\end{align}
+Each alternative receives between one and three distinct eligible
+workers, capped at the available worker count. The three calendar
+patterns are full-day, late-start, and split-shift, with probabilities
+$0.60$, $0.25$, and $0.15$.
+
+For machine $m$, a GASS profile setup value $g_m$ maps to a
+synthetic base $v_m=\max\{1,\operatorname{round}(g_m/30)\}$.
+For distinct families $f,g$ with numeric process codes
+$n_f,n_g$, the generated setup is
+$v_m+((n_f+n_g)\bmod 3)$. The initial setup uses
+$v_m+(n_g\bmod 3)$. Maintenance draws at most two windows
+per machine, with durations from 60 to 180 minutes within a
+1,440-minute horizon. Candidates that intersect or touch
+an already selected window are rejected.
+
+For each operation, sample one or two material types and
+an integer quantity between one and five for each. With
+$D_\ell=\sum_i d_{\ell i}$ denoting synthetic total material demand,
+opening stock is $\lceil1.2 D_\ell\rceil$ and the reorder point
+is the rounded value of $0.3$ times opening stock. Each material
+also receives two synthetic timed receipts. The source records
+retain their integer-minute time scale.
+
+\subsection{Report Translation and Physical State Updates}
+
+Resolve the reference minute $\tau$ from the supplied clock or
+the most recent incident time recorded for the instance. For a
+free-text report, construct the translation input from the text,
+clock and allowed resource identifiers. Parse one structured
+record and validate the event schema, instance and resource, and
+agreement with recognizable identifiers in the report. Feed a
+validation failure back to the translator while its retry budget
+allows. A valid typed input enters the shared event path directly.
+
+Ingestion checks the message identifier within the instance.
+New events resolve exactly one resource. For a failure or absence
+starting at $t$ with duration $d$, the new interval is $[t,t+d)$.
+An unspecified duration has an open endpoint. If the new interval
+touches or overlaps existing intervals on that resource, merge their
+bounds by minimum start and maximum end. An open endpoint dominates
+the maximum. A return or restore at $t_r$ closes an open interval
+beginning at $a$ at $\max(a+1,t_r)$. The resource status is updated
+along with its windows. Material messages enter the telemetry record,
+while a simulated restock with quantity writes a time-stamped receipt
+and a ledger entry. These quantities enter the optimizer as supply.
+
+\subsection{Recovery Payload and Strategy}
+
+The payload builder classifies an incumbent entry $[s_i,c_i)$
+as completed if $c_i\le\tau$ and running if
+$s_i\le\tau<c_i$. Completed and unaffected running entries
+remain frozen. A running entry on a failed machine becomes
+pending with remaining work $u_i=c_i-\tau$. The alternatives
+with a machine-level duration $p_{im}>u_i$ use
+\begin{align}
+p'_{im}&=u_i,\\
+p'_{imw}&=\max\{1,\operatorname{round}(p_{imw}u_i/p_{im})\}.
+\end{align}
+Other eligible alternatives retain their durations. The compiler
+removes unavailable machine alternatives, constructs worker
+unavailability from calendar gaps and absences, and adjusts
+windows to preserve frozen entries. In the clipping procedure, an
+overlapping frozen entry advances the window start to the end of
+that entry. A window with no remaining length is omitted and
+recorded. Operations with no remaining machine alternative are
+blocked. Material blocks propagate forward through the job sequence.
+The clock guard, when enabled, applies
+$r'_j=\max\{r_j,\tau\}$ to pending starts.
+
+Let $b_\ell^0$ be the instance's opening stock and $\mathcal F$
+the operations classified as completed or frozen in progress.
+The recovery model folds past receipts and adjustments into
+available stock:
+\begin{equation}
+b_\ell(\tau)=b_\ell^0
+ +\sum_{r:\,\tau_r\le\tau}q_{\ell r}
+ -\sum_{i\in\mathcal F}d_{\ell i}.
+\end{equation}
+Future receipts retain their times. A separate availability check
+compares total supply with total pending demand. A required material
+with zero supply blocks its consuming operations. For each release
+minute $t$, a prefix check flags a potential shortage when
+\begin{equation}
+\sum_{i:\,r_i\le t}d_{\ell i}
+  > b_\ell+\sum_{r:\,\tau_r\le t}q_{\ell r}.
+\end{equation}
+The prefix uses release times as a screening test. The reservoir
+uses actual starts when it checks the resulting schedule.
+
+The strategy step validates proposed transformations and applies
+accepted entries to a fresh payload. A job deferral uses the
+release before applying strategies plus the last accepted offset.
+Suspension blocks the job's pending operations, clears their
+alternatives and demands, and records the job as suspended.
+A material action inserts a modeled receipt with a quantity
+and time. An objective preset changes $\alpha$ and $\beta$.
+For the set $J_d$ of jobs with deadlines, the default weights
+have mean $\beta$:
+\begin{equation}
+ w_j=\beta|J_d|\,
+ \frac{p_{\max}+1-p_j}{\sum_{k\in J_d}(p_{\max}+1-p_k)} .
+\end{equation}
+Here $p_j$ is the job's priority code. An accepted explicit
+tardiness weight takes precedence over the derived weight.
+
+On the deterministic material strategy pass, order jobs consuming
+the scarce material by priority code and then deadline minus
+release. Select the last consumer. If an eligible receipt covers
+the flagged deficit, choose the earliest such receipt at time
+$t_r$ and defer the selected job by $\max(0,t_r-r_j)$.
+Otherwise propose suspension. The same strategy path validates
+the proposal and applies accepted changes, subject to
+the graph's bound on rounds and material passes.
+
+\subsection{Persistence, Playback, and Explanation}
+
+The commit stage serializes schedule version allocation within an
+instance and persists the payload and operation assignments of a
+feasible or optimal solution. It writes schedule entries and updates
+blocked-work and material-ledger records in the same transaction.
+The active version is the highest eligible version number whose
+rollback flag is clear. The verifier rebuilds the schedule from
+that version's entries and applies the payload-based invariant
+checks again. On failure, rollback marks the failing version and
+exposes the surviving eligible version, subject to the rollback
+floor.
+
+Playback projects the active entries at clock $t$. An entry is
+complete for $c_i\le t$ and running for $s_i\le t<c_i$.
+The live loop reads the next clock from the active schedule as
+$\min\{c_i:c_i>t\}$. An injected report calls recovery at the
+current minute, then the loop reads the active schedule again.
+Scripted playback uses the ordered event times and deterministic
+event identifiers. A resumed script continues from its saved index.
+
+For the explanation, join the verified schedule and its parent
+by operation identifier. Report machine or start changes where
+$(m_i,s_i)$ differs, worker changes where $w_i$ differs, and newly
+blocked operations omitted from the verified version. Supply the
+delta, applied strategies, changed windows, and objective summary
+to the explanation model. The explanation describes the persisted
+result.
+
+\subsection{Quantum and Replay Measurements}
+
+For a QUBO written as
+$Q(z)=K+\sum_i a_i z_i+\sum_{i<j}b_{ij}z_i z_j$,
+the substitution in Section~\ref{sec:quantum-model}
+gives the following Ising coefficients:
+\begin{align}
+ h_i&=-\frac{a_i}{2}-\frac14\sum_{j\ne i}b_{ij},\\
+ J_{ij}&=\frac{b_{ij}}{4},\\
+ K'&=K+\frac12\sum_i a_i+\frac14\sum_{i<j}b_{ij}.
+\end{align}
+The first sum over $j$ uses the coefficient for the unordered pair.
+For circuit output $\lvert\psi(\boldsymbol\gamma,
+\boldsymbol\beta)\rangle$, the angle optimizer minimizes the
+estimated expectation
+$\langle\psi(\boldsymbol\gamma,\boldsymbol\beta)|
+H_C|\psi(\boldsymbol\gamma,\boldsymbol\beta)\rangle$.
+Sampling uses the returned angles. The decoder orders bits by
+the placement index before reconstructing schedules.
+Penalty calibration enumerates binary vectors up to 24 variables.
+For larger supported calibrations it bounds each partial vector
+by summing the fixed terms and the minimum possible contribution of
+each undecided term. It prunes only when that lower bound exceeds
+both known minima. This preserves ties within the two feasibility
+classes.
+
+For bit string $z$ with shot multiplicity $n(z)$ and independent
+schedule audit $A(z)\in\{0,1\}$, the benchmark reports
+\begin{equation}
+\widehat f=\frac{\sum_z n(z)A(z)}{\sum_z n(z)}.
+\end{equation}
+The numerator excludes undecodable or audit-rejected samples.
+Similarly, the optimal-hit rate counts valid samples matching a
+proven restricted reference. For paired recovery comparisons,
+average matched differences within an event and then within an
+underlying case. Resample cases with replacement for the
+case-cluster interval, giving each case one contribution to the
+mean. The machine-binding comparison instead resamples shop layouts.

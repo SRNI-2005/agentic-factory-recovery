@@ -1,0 +1,1793 @@
+{
+  "environment": {
+    "host": "Sreenivaass-MacBook-Pro.local",
+    "packages": {
+      "ortools": "9.15.6755",
+      "pydantic": "2.13.4"
+    },
+    "python": "3.14.8",
+    "timestamp_utc": "2026-12-05T12:51:29.029812+00:00"
+  },
+  "input_sha256": "5bc5acdda8716f6b8842d1df6142f11474f2ff47ae453f8f99f3c50f7fb6ab91",
+  "provenance": {
+    "cases_sha256": "992cb15ef9a75fccde28f7027eda8c3ce0642bedee13f3f89263dcd25596a972",
+    "corpus_path": "data/corpus/clarification-v1",
+    "split": "evaluation"
+  },
+  "rows": [
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 12,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 10,
+          "setup_start": 10,
+          "setup_time": 0,
+          "start": 10,
+          "worker_id": null
+        },
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 16,
+          "frozen": false,
+          "job_id": "followup",
+          "machine_id": "M4",
+          "operation_id": "followup",
+          "processing_time": 1,
+          "setup_end": 15,
+          "setup_start": 15,
+          "setup_time": 0,
+          "start": 15,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 11,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "initial",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 11,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "top_interpretation",
+      "prefix_idle": null,
+      "productive_machine_minutes": 1,
+      "questions_asked": 0,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 11,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 13,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 11,
+          "setup_start": 11,
+          "setup_time": 0,
+          "start": 11,
+          "worker_id": null
+        },
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 16,
+          "frozen": false,
+          "job_id": "followup",
+          "machine_id": "M4",
+          "operation_id": "followup",
+          "processing_time": 1,
+          "setup_end": 15,
+          "setup_start": 15,
+          "setup_time": 0,
+          "start": 15,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 11,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "initial",
+          "status": "HELD"
+        },
+        {
+          "at": 11,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "immediate_question_hold",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 1,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 11,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 13,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 11,
+          "setup_start": 11,
+          "setup_time": 0,
+          "start": 11,
+          "worker_id": null
+        },
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 16,
+          "frozen": false,
+          "job_id": "followup",
+          "machine_id": "M4",
+          "operation_id": "followup",
+          "processing_time": 1,
+          "setup_end": 15,
+          "setup_start": 15,
+          "setup_time": 0,
+          "start": 15,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 11,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "initial",
+          "status": "INFEASIBLE"
+        },
+        {
+          "at": 11,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "robust_schedule",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 0,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 11,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 12,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 10,
+          "setup_start": 10,
+          "setup_time": 0,
+          "start": 10,
+          "worker_id": null
+        },
+        {
+          "end": 14,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 12,
+          "setup_start": 12,
+          "setup_time": 0,
+          "start": 12,
+          "worker_id": null
+        },
+        {
+          "end": 17,
+          "frozen": false,
+          "job_id": "followup",
+          "machine_id": "M4",
+          "operation_id": "followup",
+          "processing_time": 1,
+          "setup_end": 16,
+          "setup_start": 16,
+          "setup_time": 0,
+          "start": 16,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 11,
+      "deadline": 12,
+      "deadline_status": "PROVEN",
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "prefix",
+          "status": "PROVEN"
+        },
+        {
+          "at": 11,
+          "reason": "continuation",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "shared_work_continuation",
+      "prefix_idle": false,
+      "productive_machine_minutes": 1,
+      "questions_asked": 1,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 11,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 12,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 10,
+          "setup_start": 10,
+          "setup_time": 0,
+          "start": 10,
+          "worker_id": null
+        },
+        {
+          "end": 14,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M3",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 12,
+          "setup_start": 12,
+          "setup_time": 0,
+          "start": 12,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": false,
+      "audit_violations": [
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "followup",
+          "resource_id": null
+        },
+        {
+          "code": "MACHINE_UNAVAILABLE",
+          "detail": "",
+          "operation_id": "ambiguous",
+          "resource_id": "M3"
+        }
+      ],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 13,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "initial",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 13,
+          "reason": "reply",
+          "status": "INFEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 1,
+      "job_due_date_misses": 2,
+      "missing_operations": [
+        "followup"
+      ],
+      "new_event_at": null,
+      "no_plan": true,
+      "overdue_jobs": [
+        "ambiguous",
+        "followup"
+      ],
+      "policy": "top_interpretation",
+      "prefix_idle": null,
+      "productive_machine_minutes": 2,
+      "questions_asked": 0,
+      "reply_delay": 3,
+      "reply_draw": 1,
+      "reply_time": 13,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [
+        "ambiguous",
+        "followup"
+      ],
+      "weighted_tardiness": null
+    },
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 16,
+          "frozen": false,
+          "job_id": "followup",
+          "machine_id": "M4",
+          "operation_id": "followup",
+          "processing_time": 1,
+          "setup_end": 15,
+          "setup_start": 15,
+          "setup_time": 0,
+          "start": 15,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 13,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "initial",
+          "status": "HELD"
+        },
+        {
+          "at": 13,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "immediate_question_hold",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 1,
+      "reply_delay": 3,
+      "reply_draw": 1,
+      "reply_time": 13,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 16,
+          "frozen": false,
+          "job_id": "followup",
+          "machine_id": "M4",
+          "operation_id": "followup",
+          "processing_time": 1,
+          "setup_end": 15,
+          "setup_start": 15,
+          "setup_time": 0,
+          "start": 15,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 13,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "initial",
+          "status": "INFEASIBLE"
+        },
+        {
+          "at": 13,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "robust_schedule",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 0,
+      "reply_delay": 3,
+      "reply_draw": 1,
+      "reply_time": 13,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m3-down",
+      "assignments": [
+        {
+          "end": 12,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 10,
+          "setup_start": 10,
+          "setup_time": 0,
+          "start": 10,
+          "worker_id": null
+        },
+        {
+          "end": 15,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 13,
+          "setup_start": 13,
+          "setup_time": 0,
+          "start": 13,
+          "worker_id": null
+        },
+        {
+          "end": 16,
+          "frozen": false,
+          "job_id": "followup",
+          "machine_id": "M4",
+          "operation_id": "followup",
+          "processing_time": 1,
+          "setup_end": 15,
+          "setup_start": 15,
+          "setup_time": 0,
+          "start": 15,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-modeled-reply-01",
+      "clarification_deadline_missed": true,
+      "clarification_time": 13,
+      "deadline": 12,
+      "deadline_status": "PROVEN",
+      "decisions": [
+        {
+          "at": 10,
+          "reason": "prefix",
+          "status": "PROVEN"
+        },
+        {
+          "at": 12,
+          "reason": "deadline",
+          "status": "HELD"
+        },
+        {
+          "at": 13,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "shared_work_continuation",
+      "prefix_idle": false,
+      "productive_machine_minutes": 2,
+      "questions_asked": 1,
+      "reply_delay": 3,
+      "reply_draw": 1,
+      "reply_time": 13,
+      "split": "evaluation",
+      "true_hypothesis": "m3-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [
+        {
+          "end": 22,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 20,
+          "setup_start": 20,
+          "setup_time": 0,
+          "start": 20,
+          "worker_id": null
+        },
+        {
+          "end": 24,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 22,
+          "setup_start": 22,
+          "setup_time": 0,
+          "start": 22,
+          "worker_id": null
+        },
+        {
+          "end": 27,
+          "frozen": false,
+          "job_id": "later",
+          "machine_id": "M2",
+          "operation_id": "later",
+          "processing_time": 2,
+          "setup_end": 25,
+          "setup_start": 25,
+          "setup_time": 0,
+          "start": 25,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 21,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "initial",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 21,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": 24,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "top_interpretation",
+      "prefix_idle": null,
+      "productive_machine_minutes": 1,
+      "questions_asked": 0,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 21,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [
+        {
+          "end": 23,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 21,
+          "setup_start": 21,
+          "setup_time": 0,
+          "start": 21,
+          "worker_id": null
+        },
+        {
+          "end": 24,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 22,
+          "setup_start": 22,
+          "setup_time": 0,
+          "start": 22,
+          "worker_id": null
+        },
+        {
+          "end": 27,
+          "frozen": false,
+          "job_id": "later",
+          "machine_id": "M2",
+          "operation_id": "later",
+          "processing_time": 2,
+          "setup_end": 25,
+          "setup_start": 25,
+          "setup_time": 0,
+          "start": 25,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 21,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "initial",
+          "status": "HELD"
+        },
+        {
+          "at": 21,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": 24,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "immediate_question_hold",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 1,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 21,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [
+        {
+          "end": 23,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 21,
+          "setup_start": 21,
+          "setup_time": 0,
+          "start": 21,
+          "worker_id": null
+        },
+        {
+          "end": 24,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 22,
+          "setup_start": 22,
+          "setup_time": 0,
+          "start": 22,
+          "worker_id": null
+        },
+        {
+          "end": 27,
+          "frozen": false,
+          "job_id": "later",
+          "machine_id": "M2",
+          "operation_id": "later",
+          "processing_time": 2,
+          "setup_end": 25,
+          "setup_start": 25,
+          "setup_time": 0,
+          "start": 25,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 21,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "initial",
+          "status": "INFEASIBLE"
+        },
+        {
+          "at": 21,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": 24,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "robust_schedule",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 0,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 21,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [
+        {
+          "end": 22,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 20,
+          "setup_start": 20,
+          "setup_time": 0,
+          "start": 20,
+          "worker_id": null
+        },
+        {
+          "end": 24,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M1",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 22,
+          "setup_start": 22,
+          "setup_time": 0,
+          "start": 22,
+          "worker_id": null
+        },
+        {
+          "end": 27,
+          "frozen": false,
+          "job_id": "later",
+          "machine_id": "M2",
+          "operation_id": "later",
+          "processing_time": 2,
+          "setup_end": 25,
+          "setup_start": 25,
+          "setup_time": 0,
+          "start": 25,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 21,
+      "deadline": 22,
+      "deadline_status": "PROVEN",
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "prefix",
+          "status": "PROVEN"
+        },
+        {
+          "at": 21,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": 24,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "shared_work_continuation",
+      "prefix_idle": false,
+      "productive_machine_minutes": 1,
+      "questions_asked": 1,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 21,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [
+        {
+          "end": 22,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 20,
+          "setup_start": 20,
+          "setup_time": 0,
+          "start": 20,
+          "worker_id": null
+        },
+        {
+          "end": 24,
+          "frozen": false,
+          "job_id": "ambiguous",
+          "machine_id": "M3",
+          "operation_id": "ambiguous",
+          "processing_time": 2,
+          "setup_end": 22,
+          "setup_start": 22,
+          "setup_time": 0,
+          "start": 22,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": false,
+      "audit_violations": [
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "later",
+          "resource_id": null
+        },
+        {
+          "code": "MACHINE_UNAVAILABLE",
+          "detail": "",
+          "operation_id": "ambiguous",
+          "resource_id": "M3"
+        }
+      ],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 25,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "initial",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 25,
+          "reason": "reply",
+          "status": "INFEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 1,
+      "job_due_date_misses": 2,
+      "missing_operations": [
+        "later"
+      ],
+      "new_event_at": 24,
+      "no_plan": true,
+      "overdue_jobs": [
+        "ambiguous",
+        "later"
+      ],
+      "policy": "top_interpretation",
+      "prefix_idle": null,
+      "productive_machine_minutes": 2,
+      "questions_asked": 0,
+      "reply_delay": 5,
+      "reply_draw": 1,
+      "reply_time": 25,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [
+        "ambiguous",
+        "later"
+      ],
+      "weighted_tardiness": null
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [],
+      "audit_valid": false,
+      "audit_violations": [
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "common",
+          "resource_id": null
+        },
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "ambiguous",
+          "resource_id": null
+        },
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "later",
+          "resource_id": null
+        }
+      ],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 25,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "initial",
+          "status": "HELD"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "HELD"
+        },
+        {
+          "at": 25,
+          "reason": "reply",
+          "status": "INFEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 2,
+      "missing_operations": [
+        "ambiguous",
+        "common",
+        "later"
+      ],
+      "new_event_at": 24,
+      "no_plan": true,
+      "overdue_jobs": [
+        "ambiguous",
+        "later"
+      ],
+      "policy": "immediate_question_hold",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 1,
+      "reply_delay": 5,
+      "reply_draw": 1,
+      "reply_time": 25,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [
+        "ambiguous",
+        "common",
+        "later"
+      ],
+      "weighted_tardiness": null
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [],
+      "audit_valid": false,
+      "audit_violations": [
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "common",
+          "resource_id": null
+        },
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "ambiguous",
+          "resource_id": null
+        },
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "later",
+          "resource_id": null
+        }
+      ],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 25,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "initial",
+          "status": "INFEASIBLE"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "INFEASIBLE"
+        },
+        {
+          "at": 25,
+          "reason": "reply",
+          "status": "INFEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 2,
+      "missing_operations": [
+        "ambiguous",
+        "common",
+        "later"
+      ],
+      "new_event_at": 24,
+      "no_plan": true,
+      "overdue_jobs": [
+        "ambiguous",
+        "later"
+      ],
+      "policy": "robust_schedule",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 0,
+      "reply_delay": 5,
+      "reply_draw": 1,
+      "reply_time": 25,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [
+        "ambiguous",
+        "common",
+        "later"
+      ],
+      "weighted_tardiness": null
+    },
+    {
+      "answer": "out_of_set",
+      "assignments": [
+        {
+          "end": 22,
+          "frozen": false,
+          "job_id": "common",
+          "machine_id": "M2",
+          "operation_id": "common",
+          "processing_time": 2,
+          "setup_end": 20,
+          "setup_start": 20,
+          "setup_time": 0,
+          "start": 20,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": false,
+      "audit_violations": [
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "ambiguous",
+          "resource_id": null
+        },
+        {
+          "code": "MISSING",
+          "detail": "",
+          "operation_id": "later",
+          "resource_id": null
+        }
+      ],
+      "case_id": "heldout-omitted-duration-01",
+      "clarification_deadline_missed": true,
+      "clarification_time": 25,
+      "deadline": 22,
+      "deadline_status": "PROVEN",
+      "decisions": [
+        {
+          "at": 20,
+          "reason": "prefix",
+          "status": "PROVEN"
+        },
+        {
+          "at": 22,
+          "reason": "deadline",
+          "status": "HELD"
+        },
+        {
+          "at": 24,
+          "reason": "new_event",
+          "status": "HELD"
+        },
+        {
+          "at": 25,
+          "reason": "reply",
+          "status": "INFEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 2,
+      "missing_operations": [
+        "ambiguous",
+        "later"
+      ],
+      "new_event_at": 24,
+      "no_plan": true,
+      "overdue_jobs": [
+        "ambiguous",
+        "later"
+      ],
+      "policy": "shared_work_continuation",
+      "prefix_idle": false,
+      "productive_machine_minutes": 2,
+      "questions_asked": 1,
+      "reply_delay": 5,
+      "reply_draw": 1,
+      "reply_time": 25,
+      "split": "evaluation",
+      "true_hypothesis": "m3-restored-before-horizon",
+      "true_hypothesis_covered": false,
+      "unfinished_operations": [
+        "ambiguous",
+        "later"
+      ],
+      "weighted_tardiness": null
+    },
+    {
+      "answer": "m5-down",
+      "assignments": [
+        {
+          "end": 31,
+          "frozen": false,
+          "job_id": "inspection",
+          "machine_id": "M7",
+          "operation_id": "inspection",
+          "processing_time": 1,
+          "setup_end": 30,
+          "setup_start": 30,
+          "setup_time": 0,
+          "start": 30,
+          "worker_id": null
+        },
+        {
+          "end": 34,
+          "frozen": false,
+          "job_id": "recovery",
+          "machine_id": "M6",
+          "operation_id": "recovery",
+          "processing_time": 3,
+          "setup_end": 31,
+          "setup_start": 31,
+          "setup_time": 0,
+          "start": 31,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-no-common-productivity-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 31,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 30,
+          "reason": "initial",
+          "status": "FEASIBLE"
+        },
+        {
+          "at": 31,
+          "reason": "reply",
+          "status": "KEEP_PLAN"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "top_interpretation",
+      "prefix_idle": null,
+      "productive_machine_minutes": 1,
+      "questions_asked": 0,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 31,
+      "split": "evaluation",
+      "true_hypothesis": "m5-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m5-down",
+      "assignments": [
+        {
+          "end": 32,
+          "frozen": false,
+          "job_id": "inspection",
+          "machine_id": "M7",
+          "operation_id": "inspection",
+          "processing_time": 1,
+          "setup_end": 31,
+          "setup_start": 31,
+          "setup_time": 0,
+          "start": 31,
+          "worker_id": null
+        },
+        {
+          "end": 34,
+          "frozen": false,
+          "job_id": "recovery",
+          "machine_id": "M6",
+          "operation_id": "recovery",
+          "processing_time": 3,
+          "setup_end": 31,
+          "setup_start": 31,
+          "setup_time": 0,
+          "start": 31,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-no-common-productivity-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 31,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 30,
+          "reason": "initial",
+          "status": "HELD"
+        },
+        {
+          "at": 31,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "immediate_question_hold",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 1,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 31,
+      "split": "evaluation",
+      "true_hypothesis": "m5-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m5-down",
+      "assignments": [
+        {
+          "end": 32,
+          "frozen": false,
+          "job_id": "inspection",
+          "machine_id": "M7",
+          "operation_id": "inspection",
+          "processing_time": 1,
+          "setup_end": 31,
+          "setup_start": 31,
+          "setup_time": 0,
+          "start": 31,
+          "worker_id": null
+        },
+        {
+          "end": 34,
+          "frozen": false,
+          "job_id": "recovery",
+          "machine_id": "M6",
+          "operation_id": "recovery",
+          "processing_time": 3,
+          "setup_end": 31,
+          "setup_start": 31,
+          "setup_time": 0,
+          "start": 31,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-no-common-productivity-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 31,
+      "deadline": null,
+      "deadline_status": null,
+      "decisions": [
+        {
+          "at": 30,
+          "reason": "initial",
+          "status": "INFEASIBLE"
+        },
+        {
+          "at": 31,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "robust_schedule",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 0,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 31,
+      "split": "evaluation",
+      "true_hypothesis": "m5-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    },
+    {
+      "answer": "m5-down",
+      "assignments": [
+        {
+          "end": 32,
+          "frozen": false,
+          "job_id": "inspection",
+          "machine_id": "M7",
+          "operation_id": "inspection",
+          "processing_time": 1,
+          "setup_end": 31,
+          "setup_start": 31,
+          "setup_time": 0,
+          "start": 31,
+          "worker_id": null
+        },
+        {
+          "end": 34,
+          "frozen": false,
+          "job_id": "recovery",
+          "machine_id": "M6",
+          "operation_id": "recovery",
+          "processing_time": 3,
+          "setup_end": 31,
+          "setup_start": 31,
+          "setup_time": 0,
+          "start": 31,
+          "worker_id": null
+        }
+      ],
+      "audit_valid": true,
+      "audit_violations": [],
+      "case_id": "heldout-no-common-productivity-01",
+      "clarification_deadline_missed": false,
+      "clarification_time": 31,
+      "deadline": null,
+      "deadline_status": "NO_FEASIBLE_TIME",
+      "decisions": [
+        {
+          "at": 30,
+          "reason": "prefix",
+          "status": "NO_FEASIBLE_TIME"
+        },
+        {
+          "at": 31,
+          "reason": "reply",
+          "status": "FEASIBLE"
+        }
+      ],
+      "dependency_blocked_operations": [],
+      "interrupted_operations": 0,
+      "invalid_starts": 0,
+      "job_due_date_misses": 0,
+      "missing_operations": [],
+      "new_event_at": null,
+      "no_plan": false,
+      "overdue_jobs": [],
+      "policy": "shared_work_continuation",
+      "prefix_idle": null,
+      "productive_machine_minutes": 0,
+      "questions_asked": 1,
+      "reply_delay": 1,
+      "reply_draw": 0,
+      "reply_time": 31,
+      "split": "evaluation",
+      "true_hypothesis": "m5-down",
+      "true_hypothesis_covered": true,
+      "unfinished_operations": [],
+      "weighted_tardiness": 0
+    }
+  ],
+  "schema_version": "clarification-study-v1",
+  "seed": 42,
+  "timings": [
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "top_interpretation",
+      "reply_draw": 0,
+      "solve_seconds": 0.02023195799847599
+    },
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "immediate_question_hold",
+      "reply_draw": 0,
+      "solve_seconds": 0.0005849160006619059
+    },
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "robust_schedule",
+      "reply_draw": 0,
+      "solve_seconds": 0.000931249996938277
+    },
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "shared_work_continuation",
+      "reply_draw": 0,
+      "solve_seconds": 0.0008306670060846955
+    },
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "top_interpretation",
+      "reply_draw": 1,
+      "solve_seconds": 0.0005440829991130158
+    },
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "immediate_question_hold",
+      "reply_draw": 1,
+      "solve_seconds": 0.0003737500010174699
+    },
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "robust_schedule",
+      "reply_draw": 1,
+      "solve_seconds": 0.0007525840046582744
+    },
+    {
+      "case_id": "heldout-modeled-reply-01",
+      "policy": "shared_work_continuation",
+      "reply_draw": 1,
+      "solve_seconds": 0.001115416998800356
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "top_interpretation",
+      "reply_draw": 0,
+      "solve_seconds": 0.0012067080024280585
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "immediate_question_hold",
+      "reply_draw": 0,
+      "solve_seconds": 0.0009262500025215559
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "robust_schedule",
+      "reply_draw": 0,
+      "solve_seconds": 0.0010715420066844672
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "shared_work_continuation",
+      "reply_draw": 0,
+      "solve_seconds": 0.0018290410007466562
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "top_interpretation",
+      "reply_draw": 1,
+      "solve_seconds": 0.0009359160030726343
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "immediate_question_hold",
+      "reply_draw": 1,
+      "solve_seconds": 0.00020458300423342735
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "robust_schedule",
+      "reply_draw": 1,
+      "solve_seconds": 0.0008263759955298156
+    },
+    {
+      "case_id": "heldout-omitted-duration-01",
+      "policy": "shared_work_continuation",
+      "reply_draw": 1,
+      "solve_seconds": 0.0010791250024340115
+    },
+    {
+      "case_id": "heldout-no-common-productivity-01",
+      "policy": "top_interpretation",
+      "reply_draw": 0,
+      "solve_seconds": 0.0003110839970759116
+    },
+    {
+      "case_id": "heldout-no-common-productivity-01",
+      "policy": "immediate_question_hold",
+      "reply_draw": 0,
+      "solve_seconds": 0.0003295420028734952
+    },
+    {
+      "case_id": "heldout-no-common-productivity-01",
+      "policy": "robust_schedule",
+      "reply_draw": 0,
+      "solve_seconds": 0.0016932500002440065
+    },
+    {
+      "case_id": "heldout-no-common-productivity-01",
+      "policy": "shared_work_continuation",
+      "reply_draw": 0,
+      "solve_seconds": 0.0025172919922624715
+    }
+  ]
+}

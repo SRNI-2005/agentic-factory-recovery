@@ -12,7 +12,7 @@ import numpy as np
 from docs.paper.study import POLICIES, SEED
 
 DISPLAY = {
-    "current": "Current narrative path",
+    "current": "Free-text recovery",
     "clock": "Clock only",
     "evidence": "Evidence only",
     "both": "Evidence + clock",

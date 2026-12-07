@@ -106,9 +106,9 @@ def _render_diff(instance_name: str, before_entries: list[dict]) -> None:
         return
     st.subheader("Schedule Transition")
     st.caption("Initial (baseline)")
-    st.plotly_chart(frames[0], use_container_width=True)
+    st.plotly_chart(frames[0], use_container_width=True, key="sim_transition_before")
     st.caption("Final (after the last recovery)")
-    st.plotly_chart(frames[-1], use_container_width=True)
+    st.plotly_chart(frames[-1], use_container_width=True, key="sim_transition_after")
 
 
 def _jobs_palette(active: str) -> dict[str, str]:
@@ -125,15 +125,8 @@ def _jobs_palette(active: str) -> dict[str, str]:
     return out
 
 
-def _paint_board(active: str, t: int, slot=None) -> None:
-    """[gantt] — tree-stable board stanza (spec §3, A3 §11.3).
-
-    The clock hero is `_render_day(t)` (shared by both lanes); this
-    paints ONE st.plotly_chart per pass at a constant path (unique
-    key — the duplicate-ID crash fix 2026-09-19). Writes go through a
-    stable-path slot when given (all post-walk; staleness fix). Between
-    boundaries only the bar colours/state arrays change.
-    """
+def _paint_board(active: str, t: int, slot=None, *, key: str = "sim_gantt") -> None:
+    """Replace the chart at the existing board slot."""
     import streamlit as st
 
     from coe.dashboard.gantt import build_board_figure
@@ -141,8 +134,7 @@ def _paint_board(active: str, t: int, slot=None) -> None:
     entries = _fetch_active_entries(active)
     fig = build_board_figure(entries, int(t), _jobs_palette(active))
     if fig is not None:
-        (slot or st).plotly_chart(fig, use_container_width=True,
-                                  key="sim_gantt")
+        (slot or st).plotly_chart(fig, use_container_width=True, key=key)
     else:
         (slot or st).empty()          # keep the gantt slot in the tree
 
@@ -364,7 +356,7 @@ def _ensure_walk_lane(instance_name: str, *, lane: str, label: str,
 
 
 def _render_live(instance_name: str, llm_client_factory, speed,
-                 *, lane: str = "live") -> None:
+                 *, lane: str = "live") -> bool:
     """Lane walk (spec §6 / A3) — caller has validated run/pause state.
     ONE walker-render for BOTH lanes: all private state keys are
     ``sim_{lane}_*``; the live lane passes lane="live", the scripted
@@ -385,6 +377,7 @@ def _render_live(instance_name: str, llm_client_factory, speed,
     from coe.simulator.live import LiveDayError, live_day
 
     active = st.session_state[f"sim_{lane}_active"]
+    slots = st.session_state["sim_wave_slots_" + lane]
     st.session_state["sim_running"] = True
     st.session_state["sim_running_lane"] = lane
 
@@ -411,6 +404,7 @@ def _render_live(instance_name: str, llm_client_factory, speed,
 
     terminal = False
     rerender = False
+    recovery_count = 0
     gen = live_day(active, speed="instant",
                    llm_client_factory=llm_client_factory,
                    start_clock=st.session_state[f"sim_{lane}_clock"],
@@ -421,9 +415,14 @@ def _render_live(instance_name: str, llm_client_factory, speed,
         while chunk is not None:
             _record(chunk)
             if chunk["event"] == "recovery_start":
-                # pass-blocked solve signal (spec A3 single-paint discipline):
-                # floating toast, NOT a second log container — the log
-                # paints ONCE per pass, post-walk (double-box fix wave).
+                # The next generator step blocks on recovery. Populate the
+                # existing slots first so the last committed board stays visible.
+                recovery_count += 1
+                _render_day(chunk["t"], slots["hero"])
+                _paint_board(active, chunk["t"], slots["board"],
+                             key=f"sim_gantt_recovery_{recovery_count}")
+                _paint_idle_feed(
+                    lane, "Recovery in progress. Showing the last committed schedule.")
                 who = ("live LLM" if chunk.get("live")
                        else "auto-fix (no LLM)")
                 st.toast(f"⏳ recovery starting ({who}) — solving…")
@@ -448,21 +447,13 @@ def _render_live(instance_name: str, llm_client_factory, speed,
         except Exception:
             pass
 
-    # A3 single-paint contract: the walker RECORDS; ONE paint wave per
-    # pass — hero + board carry the POST-walk clock (stale-marker fix)
-    # and the LOG paints once (double-box fix). The mid-solve state is
-    # a floating toast, never a second container.
-    #
-    # Paint BEFORE the potential st.rerun(): rerun raises RerunException
-    # and halts execution — any rendering after it is dead code in paced
-    # mode.  The caller's post-walk _paint_idle_feed also never runs when
-    # rerun fires, so we paint the log here too for the rerender branch.
+    # Refresh the same slots with the latest committed version before
+    # st.rerun interrupts this render pass.
     if terminal:
         st.session_state["sim_running"] = False
         st.session_state["sim_running_lane"] = None
         st.session_state[f"sim_{lane}_complete"] = True
 
-    slots = st.session_state["sim_wave_slots_" + lane]
     _render_day(st.session_state[f"sim_{lane}_clock"], slots["hero"])
     _paint_board(active, st.session_state[f"sim_{lane}_clock"],
                  slots["board"])
@@ -472,6 +463,51 @@ def _render_live(instance_name: str, llm_client_factory, speed,
         _time.sleep(min(60.0 / max(int(speed), 1), 10.0))
         st.rerun()
     return terminal
+
+
+def _set_playback(lane: str, running: bool) -> None:
+    import streamlit as st
+
+    st.session_state[f"sim_{lane}_paused"] = not running
+    st.session_state["sim_running"] = running
+    st.session_state["sim_running_lane"] = lane if running else None
+
+
+def _render_playback(active: str, llm_client_factory, speed, *, lane: str) -> None:
+    import streamlit as st
+
+    terminal = st.session_state[f"sim_{lane}_complete"]
+    if st.session_state.pop("sim_run_pressed", False) and not terminal:
+        _set_playback(lane, True)
+    running = (not terminal and st.session_state["sim_running"]
+               and st.session_state["sim_running_lane"] == lane)
+    st.sidebar.button(
+        "Pause" if running else "Resume", type="primary",
+        key=f"sim_{lane}_playback", disabled=terminal or (running and speed == "instant"),
+        on_click=_set_playback, args=(lane, not running),
+    )
+
+    if running:
+        terminal = _render_live(active, llm_client_factory, speed, lane=lane)
+    else:
+        slots = st.session_state["sim_wave_slots_" + lane]
+        clock = st.session_state[f"sim_{lane}_clock"]
+        _render_day(clock, slots["hero"])
+        _paint_board(active, clock, slots["board"])
+
+    paused = st.session_state[f"sim_{lane}_paused"]
+    caption = None
+    if terminal:
+        caption = "Day complete. Select a new instance to replay."
+    elif not running:
+        if lane == "live" and st.session_state["sim_live_interrupt_q"].remaining:
+            caption = "Disruption queued. Press Resume to start recovery."
+        else:
+            caption = "Paused — press Resume." if paused else "Press Resume to start."
+    _paint_idle_feed(lane, caption, full=terminal or paused)
+    before_entries = st.session_state.get(f"sim_{lane}_before_entries")
+    if running and terminal and before_entries:
+        _render_diff(active, before_entries)
 
 
 def render() -> None:
@@ -547,92 +583,18 @@ def render() -> None:
 
         llm_client_factory = lambda: DegradedLLMClient()  # noqa: E731
 
-    _ = None  # noqa — keep anchor
     if st.session_state["sim_mode"] == "live":
-        # TREE-STABLE live lane: the following element sequence is the
-        # SAME in every state — [hero metric][board][chat][log]. No
-        # conditional element may appear above/between (positional
-        # reconcile leaves ghost copies otherwise — 2026-09-16 bug).
-        if st.session_state["sim_live_complete"]:
-            # board persists on completed rerenders too (option A gap
-            # fix: the early return used to skip the gantt slot, so the
-            # board vanished the moment sim_complete flipped) — the
-            # lane still names the played clone, so the final figure
-            # repaints at its constant [clock][gantt] path; board → log
-            # order stays deterministic.
-            _paint_board(st.session_state["sim_live_active"],
-                         st.session_state["sim_live_clock"])
-            _paint_idle_feed("live",
-                             "Day complete. Select a new instance to replay.",
-                             full=True)
-            return
         active_lane = _ensure_walk_lane(instance_name, lane="live",
                                         label="live")
         _wave_slots("live")
-
-        # Sidebar Run/Pause mirroring the scripted lane (spec §3 step 5).
-        # sim_live_paused is live-lane-owned (the scripted sim_paused key
-        # stays scripted-only).
-        col_run, col_step = st.sidebar.columns(2)
-        live_paused = st.session_state["sim_live_paused"]
-        # Lane-owned running flag: sim_running set by the OTHER lane must
-        # not enable this lane's Pause (or auto-drive its walk).
-        live_running = (
-            st.session_state["sim_running"]
-            and st.session_state.get("sim_running_lane") == "live")
-        run_pressed = (
-            col_run.button(
-                "Run" if st.session_state["sim_live_complete"] else "Resume",
-                type="primary", key="sim_live_run",
-                disabled=st.session_state["sim_live_complete"])
-            or bool(st.session_state.pop("sim_run_pressed", False)))
-        pause_pressed = col_step.button(
-            "Pause", key="sim_live_pause",
-            disabled=not live_running
-            or live_paused or speed == "instant"
-            or st.session_state["sim_live_complete"])
-
-        # the input card seams NOW (creation-order slot); the queued
-        # narrative pushes pre-walk so this pass's walker resolves it
-        # at its authored minute. staged-first/typed-second — one seam.
         staged = st.session_state.pop("sim_chat_text", None)
         chat = st.chat_input("Describe a disruption to inject mid-flight…",
-                             key="sim_live_chat")
-        if staged:
-            st.session_state["sim_live_interrupt_q"].push(staged)
-        if chat:
-            st.session_state["sim_live_interrupt_q"].push(chat)
-
-        if pause_pressed:
-            st.session_state["sim_live_paused"] = True
-            st.session_state["sim_running"] = False
-            st.session_state["sim_running_lane"] = None
-            _paint_idle_feed("live", "Paused — press Resume.", full=True)
-            return
-        if run_pressed:
-            # Clear the pause BEFORE any early-stop so the walk resumes
-            # from sim_live_clock (same ordering as the scripted lane).
-            st.session_state["sim_live_paused"] = False
-        terminal = None
-        if run_pressed or live_running:
-            terminal = _render_live(active_lane, llm_client_factory, speed,
-                                    lane="live")
-        elif live_paused:
-            _paint_idle_feed("live", "Paused — press Resume.", full=True)
-        else:
-            _paint_idle_feed("live", "Press Resume to start the live day.")
-        # post-walk wave (the walker already wrote hero/board through the
-        # slots): single log paint per pass at the stable paths.
-        terminal = bool(terminal)
-        _paint_idle_feed(
-            "live",
-            "Day complete. Select a new instance to replay."
-            if terminal else None, full=terminal)
-        if terminal:
-            # day-end diff pair under the log
-            if st.session_state.get("sim_live_before_entries"):
-                _render_diff(active_lane,
-                             st.session_state["sim_live_before_entries"])
+                             key="sim_live_chat", disabled=st.session_state["sim_live_complete"])
+        if not st.session_state["sim_live_complete"]:
+            for narrative in (staged, chat):
+                if narrative:
+                    st.session_state["sim_live_interrupt_q"].push(narrative)
+        _render_playback(active_lane, llm_client_factory, speed, lane="live")
         return
 
     # === SCRIPTED REPLAY (spec A3 §11): the live walker, scheduled ===
@@ -664,66 +626,8 @@ def render() -> None:
         st.error(f"Timeline '{tl.name}' has no events.")
         st.stop()
 
-    if st.session_state["sim_scripted_complete"]:
-        _render_day(st.session_state["sim_scripted_clock"])
-        _paint_board(st.session_state["sim_scripted_active"],
-                     st.session_state["sim_scripted_clock"])
-        _paint_idle_feed(
-            "scripted",
-            "Day complete. Select a new instance to replay.", full=True)
-        return
-
     active_lane = _ensure_walk_lane(instance_name, lane="scripted",
                                     label=tl.name,
                                     scheduled=_event_schedule(tl))
-
-    # Sidebar Run/Pause — the live branch's same two-column controls;
-    # wave slots created pre-walk (DOM order [hero][board][log]).
     _wave_slots("scripted")
-    col_run, col_step = st.sidebar.columns(2)
-    scripted_paused = st.session_state["sim_scripted_paused"]
-    scripted_running = (
-        st.session_state["sim_running"]
-        and st.session_state.get("sim_running_lane") == "scripted")
-    run_pressed = (
-        col_run.button(
-            "Run" if st.session_state["sim_scripted_complete"] else "Resume",
-            type="primary", key="sim_scripted_run",
-            disabled=st.session_state["sim_scripted_complete"])
-        or bool(st.session_state.pop("sim_run_pressed", False)))
-    pause_pressed = col_step.button(
-        "Pause", key="sim_pause",
-        disabled=not scripted_running
-        or scripted_paused or speed == "instant"
-        or st.session_state["sim_scripted_complete"])
-
-    if pause_pressed:
-        st.session_state["sim_scripted_paused"] = True
-        st.session_state["sim_running"] = False
-        st.session_state["sim_running_lane"] = None
-        _paint_idle_feed("scripted", "Paused — press Resume.", full=True)
-        return
-    if run_pressed:
-        st.session_state["sim_scripted_paused"] = False
-    terminal = None
-    if run_pressed or scripted_running:
-        terminal = _render_live(active_lane, llm_client_factory, speed,
-                                lane="scripted")
-    elif scripted_paused:
-        _paint_idle_feed("scripted", "Paused — press Resume.", full=True)
-    else:
-        _paint_idle_feed("scripted",
-                         "Press Run to start the scripted day.")
-    # post-walk wave — identical stanza to the live branch (A3):
-    # hero + board come from _render_live (post-walk clock, current
-    # marker); the log paints once; the diff pair sits under it.
-    terminal = bool(terminal)
-    _paint_idle_feed(
-        "scripted",
-        "Day complete. Select a new instance to replay."
-        if terminal else None, full=terminal)
-    if terminal:
-        if st.session_state.get("sim_scripted_before_entries"):
-            _render_diff(active_lane,
-                         st.session_state["sim_scripted_before_entries"])
-    return
+    _render_playback(active_lane, llm_client_factory, speed, lane="scripted")

@@ -19,6 +19,44 @@ def g_world(clean_db):
     build_g_world(clean_db)
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+def test_unidentified_resource_holds_before_model_or_ingestion(g_world, streaming):
+    from sqlalchemy import text
+
+    from coe.agents.graph import execute_recovery, execute_recovery_streaming
+    from coe.db.session import session_scope
+
+    client = FakeLLMClient([])
+    kwargs = dict(trigger="CLI", narrative="A workstation stopped.",
+                  reference_clock=30, client=client, lock_wait=5)
+    result = (list(execute_recovery_streaming("g-world", **kwargs))[-1] if streaming
+              else execute_recovery("g-world", **kwargs))
+    assert result["status"] == "CLARIFICATION_REQUIRED"
+    assert "resource ID" in result["state"].clarification_question
+    assert not client.calls
+    with session_scope() as session:
+        assert session.execute(text("SELECT count(*) FROM telemetry_events")).scalar_one() == 0
+        assert session.execute(text("SELECT count(*) FROM schedule_versions")).scalar_one() == 1
+        run = session.execute(text("SELECT status, disruption_record_json "
+                                   "FROM recovery_runs")).one()
+        assert run.status == "CLARIFICATION_REQUIRED"
+        assert run.disruption_record_json["evidence_hold"]
+
+
+def test_configured_alias_recovers_on_the_app_path(g_world, monkeypatch):
+    from coe.agents.graph import execute_recovery
+    from coe.config import get_settings
+
+    monkeypatch.setenv("RECOVERY_RESOURCE_ALIASES",
+                       '{"g-world":{"birch workstation":["MACHINE","M2"]}}')
+    get_settings.cache_clear()
+    client = FakeLLMClient([TRANSLATE_OK, '{"candidates":[],"final":true}', "Recovered."])
+    result = execute_recovery("g-world", trigger="CLI", narrative="The birch workstation failed.",
+                              reference_clock=30, client=client, lock_wait=5)
+    assert result["status"] == "COMMITTED"
+    assert result["state"].disruption_record["machine_id"] == "M2"
+
+
 def test_happy_path_commits_child_version(g_world):
     from coe.agents.graph import execute_recovery
     from coe.db.session import make_engine
@@ -30,7 +68,7 @@ def test_happy_path_commits_child_version(g_world):
         "Rerouted J-A and J-B off M2.",        # explain
     ])
     out = execute_recovery(
-        "g-world", trigger="CLI", narrative="boom",
+        "g-world", trigger="CLI", narrative="M2 failed",
         reference_clock=30, client=client, lock_wait=5)
     assert out["status"] == "COMMITTED"
     st = out["state"]
@@ -51,6 +89,39 @@ def test_happy_path_commits_child_version(g_world):
     assert run.status == "COMMITTED"
 
 
+def test_machine_failure_recovery_rejects_suspension_and_preserves_work(g_world):
+    from coe.agents.graph import execute_recovery
+    from coe.db.models.fjsp import Job
+    from coe.db.models.schedule import ScheduleEntry, ScheduleVersion
+    from coe.db.session import session_scope
+
+    client = FakeLLMClient([
+        '{"kind":"MACHINE","instance_id":"g-world","machine_id":"M1",'
+        '"event_type":"FAILURE","occurred_at":2,"severity":"HIGH",'
+        '"narrative_excerpt":"M1 failed at minute 2"}',
+        '{"candidates":[{"type":"SUSPEND_JOB","job_id":"J-B"}],"final":true}',
+        "Both jobs move to M2.",
+    ])
+    out = execute_recovery("g-world", trigger="CLI",
+                           narrative="M1 failed at minute 2",
+                           reference_clock=2, client=client)
+    assert out["status"] == "COMMITTED"
+    state = out["state"]
+    assert state.round_verdicts[0]["verdict"] == "INVALID"
+    assert state.round_verdicts[0]["reason"] == "suspension_requires_material_recovery"
+    assert state.verify_result["passed"]
+    assert {a["machine_id"] for a in state.solution["assignments"]} == {"M2"}
+    with session_scope() as session:
+        version = session.get(ScheduleVersion, state.committed_version_id)
+        rows = session.query(ScheduleEntry).filter_by(version_id=version.id).all()
+        assert version.payload_json["reference_clock"] == 2
+        assert version.payload_json["suspended_jobs"] == []
+        assert len(rows) == 2
+        assert min(row.start_time for row in rows) == 2
+        blocked_jobs = session.query(Job).filter_by(instance_id=version.instance_id, status="BLOCKED")
+        assert blocked_jobs.count() == 0
+
+
 def test_translation_failed_records_run_no_versions(g_world):
     from coe.agents.graph import execute_recovery
     from coe.db.session import make_engine
@@ -58,7 +129,7 @@ def test_translation_failed_records_run_no_versions(g_world):
 
     client = FakeLLMClient(["garbage", "garbage"])
     out = execute_recovery(
-        "g-world", trigger="CLI", narrative="boom",
+        "g-world", trigger="CLI", narrative="M2 failed",
         reference_clock=30, client=client, lock_wait=5, max_retries=1)
     assert out["status"] == "TRANSLATION_FAILED"
     engine = make_engine()
@@ -82,7 +153,7 @@ def test_strategy_budget_cap_degrades_to_commit(g_world):
         "Explanation.",
     ])
     out = execute_recovery(
-        "g-world", trigger="CLI", narrative="boom",
+        "g-world", trigger="CLI", narrative="M2 failed",
         reference_clock=30, client=client, lock_wait=5)
     assert out["status"] == "COMMITTED"         # criterion 4: degrade not fail
     assert out["state"].round_count == 3
@@ -126,7 +197,7 @@ def test_lock_contention_aborts_loudly(g_world):
     with InstanceRunLock("g-world", wait_seconds=10):
         with pytest.raises(RunLockTimeout):
             execute_recovery(
-                "g-world", trigger="CLI", narrative="boom",
+                "g-world", trigger="CLI", narrative="M2 failed",
                 reference_clock=30, client=FakeLLMClient([]),
                 lock_wait=1)
 
@@ -196,7 +267,7 @@ def test_streaming_yields_nodes_then_outcome(g_world):
         "Rerouted J-A and J-B off M2.",        # explain
     ])
     gen = execute_recovery_streaming(
-        "g-world", trigger="CLI", narrative="boom",
+        "g-world", trigger="CLI", narrative="M2 failed",
         reference_clock=30, client=client, lock_wait=5)
     nodes = []
     final = None
@@ -234,7 +305,7 @@ def test_streaming_accumulates_partial_chunk_updates(g_world, monkeypatch):
     monkeypatch.setattr(graph_mod, "build_graph",
                         lambda *a, **k: FakeApp())
     items = list(execute_recovery_streaming(
-        "g-world", trigger="CLI", narrative="boom", reference_clock=30,
+        "g-world", trigger="CLI", narrative="M2 failed", reference_clock=30,
         client=object(), lock_wait=5))
     final = items[-1]
     assert "status" in final and "run_id" in final
@@ -255,7 +326,7 @@ def test_streaming_translation_failed_records_run_no_versions(g_world):
 
     client = FakeLLMClient(["garbage", "garbage"])
     gen = execute_recovery_streaming(
-        "g-world", trigger="CLI", narrative="boom", reference_clock=30,
+        "g-world", trigger="CLI", narrative="M2 failed", reference_clock=30,
         client=client, lock_wait=5, max_retries=1)
     final = None
     for item in gen:

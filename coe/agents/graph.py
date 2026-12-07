@@ -142,6 +142,7 @@ def build_graph(client, *, max_retries: int | None = None,
     def translate_node(state):
         return run_translate(state, client=translation_client,
                              max_retries=max_retries,
+                             ground_resource=pre_ingest is None and policy_options is None,
                              **options.get("translation_options", {}))
 
     def strategy_node(state):
@@ -161,6 +162,11 @@ def build_graph(client, *, max_retries: int | None = None,
 
     def route_after_pre_ingest(state):
         return "END" if state.ingest_allowed is False or state.event_applied else "ingest"
+
+    def route_after_translate(state):
+        if state.ingest_allowed is False:
+            return "END"
+        return "pre_ingest" if pre_ingest else "ingest"
 
     g = StateGraph(RecoveryState)
     nodes = {
@@ -189,12 +195,10 @@ def build_graph(client, *, max_retries: int | None = None,
     if pre_ingest:
         entry_routes["pre_ingest"] = "pre_ingest"
     g.add_conditional_edges("entry", route_entry, entry_routes)
+    g.add_conditional_edges("translate", route_after_translate, {**entry_routes, "END": END})
     if pre_ingest:
-        g.add_edge("translate", "pre_ingest")
         g.add_conditional_edges("pre_ingest", route_after_pre_ingest,
                                 {"ingest": "ingest", "END": END})
-    else:
-        g.add_edge("translate", "ingest")
     g.add_edge("ingest", "machine_agent")
     g.add_edge("machine_agent", "production_agent")
     g.add_edge("production_agent", "inventory_agent")
@@ -266,6 +270,8 @@ def _terminal_status(state: RecoveryState) -> str:
     VERIFIER_ROLLBACK keys off ``passed`` so it covers both the violation
     case and verify_commit's no-committed-version degenerate."""
     if state.ingest_allowed is False:
+        if state.clarification_question:
+            return "CLARIFICATION_REQUIRED"
         return "TRANSLATION_FAILED"
     if state.event_applied:
         return "RESTORATION_APPLIED"
@@ -278,11 +284,20 @@ def _terminal_status(state: RecoveryState) -> str:
     return "COMMITTED"
 
 
+def _record_evidence_hold(record: dict, state: RecoveryState) -> None:
+    if state.ingest_allowed is False:
+        record["evidence_hold"] = True
+    if state.clarification_question:
+        record["narrative"] = state.narrative
+        record["clarification_question"] = state.clarification_question
+
+
 def execute_recovery(instance_name: str, *, trigger: str,
                      narrative: str | None = None,
                      record: dict | None = None,
                      source_message_id: str | None = None,
                      reference_clock: int | None = None,
+                     evidence_message_id: str | None = None,
                      client=None, lock_wait: float | None = None,
                      max_retries: int | None = None, pre_ingest=None,
                      policy_options: dict | None = None) -> dict:
@@ -302,6 +317,7 @@ def execute_recovery(instance_name: str, *, trigger: str,
         instance_name=instance_name, trigger=trigger,
         narrative=narrative or "", disruption_record=record,
         source_message_id=source_message_id,
+        evidence_message_id=evidence_message_id,
         reference_clock=reference_clock)
 
     app = build_graph(client, max_retries=max_retries, timings=timings,
@@ -332,8 +348,7 @@ def execute_recovery(instance_name: str, *, trigger: str,
 
         rec = final_state.disruption_record or {}
         record_json = dict(rec)
-        if final_state.ingest_allowed is False:
-            record_json["evidence_hold"] = True
+        _record_evidence_hold(record_json, final_state)
         if source_message_id is not None:
             record_json["message_id"] = source_message_id   # §3.4 dedup key
 
@@ -355,6 +370,7 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
                                record: dict | None = None,
                                source_message_id: str | None = None,
                                reference_clock: int | None = None,
+                               evidence_message_id: str | None = None,
                                client=None, lock_wait: float | None = None,
                                max_retries: int | None = None,
                                pre_ingest=None,
@@ -379,6 +395,7 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
         instance_name=instance_name, trigger=trigger,
         narrative=narrative or "", disruption_record=record,
         source_message_id=source_message_id,
+        evidence_message_id=evidence_message_id,
         reference_clock=reference_clock)
 
     app = build_graph(client, max_retries=max_retries, timings=timings,
@@ -427,8 +444,7 @@ def execute_recovery_streaming(instance_name: str, *, trigger: str,
 
         rec = final_state.disruption_record or {}
         record_json = dict(rec)
-        if final_state.ingest_allowed is False:
-            record_json["evidence_hold"] = True
+        _record_evidence_hold(record_json, final_state)
         if source_message_id is not None:
             record_json["message_id"] = source_message_id   # §3.4 dedup key
 

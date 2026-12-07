@@ -1,0 +1,11 @@
+metric,scope,value,measured,excluded_baseline_infeasible,client_mode,fixture_provenance
+exact_match_rate,MACHINE,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+corpus_pass_rate,MACHINE,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+exact_match_rate,MATERIAL,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+corpus_pass_rate,MATERIAL,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+exact_match_rate,WORKER,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+corpus_pass_rate,WORKER,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+corpus_pass_rate,aggregate,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+exact_match_rate,aggregate,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+validity_rate,strategy,1.0,True,,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.
+non_degradation_rate,strategy,,False,0,scripted,Scripted corpus-truth-v1 fixture using authored answers. Scores describe harness validation using supplied responses.

@@ -212,7 +212,7 @@ struct StudySummary: Decodable {
 
 func renderStudy(_ summary: StudySummary) throws {
     let order = ["current", "clock", "evidence", "both", "rules", "reference"]
-    let names = ["Current narrative", "Clock only", "Evidence only", "Evidence + clock",
+    let names = ["Free-text recovery", "Clock only", "Evidence only", "Evidence + clock",
                  "Deterministic evidence + clock", "Structured reference + clock"]
     let n = CGFloat(summary.attempts_per_arm)
     let unresolved = color(0xCBD3D9)
@@ -273,7 +273,7 @@ func renderStudy(_ summary: StudySummary) throws {
         label(ctx, "Reference-consistent commits (% of attempts)",
               at: CGPoint(x: left, y: 219), size: 10, bold: true)
         let series: [(String, CGColor, [CGFloat], String, CGFloat)] = [
-            ("current", red, [2, 2], "Current", 52),
+            ("current", red, [2, 2], "Free-text recovery", 52),
             ("both", teal, [], "Evidence + clock", 146),
             ("reference", ink, [6, 3], "Structured reference", 291),
         ]

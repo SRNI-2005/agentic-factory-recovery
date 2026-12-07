@@ -90,11 +90,11 @@ def test_defer_branch_picks_lowest_ranked():
 
 
 def test_suspend_branch_without_receipts():
-    from coe.agents.nodes.strategy import material_reactive_plan
+    from coe.agents.nodes.strategy import run_strategy_round
 
-    plan = material_reactive_plan(_state())
-    assert plan["candidates"][0]["type"] == "SUSPEND_JOB"
-    assert plan["candidates"][0]["job_id"] == "J-B"
+    outcome = run_strategy_round(_state())
+    assert outcome.round_verdicts[0]["candidate"] == {"type": "SUSPEND_JOB", "job_id": "J-B"}
+    assert outcome.round_verdicts[0]["verdict"] == "VALID"
 
 
 def test_receipt_beyond_horizon_still_suspends():

@@ -1,0 +1,244 @@
+\section{Recovery and Quantum Benchmark Results}
+\label{sec:benchmark-results}
+
+The recovery replay covers machine, worker, and material incidents
+using datasets distinct from the machine-binding experiment. It
+uses scripted responses and, in a separate comparison, saved
+Gemini replies. The offline quantum benchmarks use a statevector
+simulator.
+
+\subsection{Independent Recovery Replay}
+
+The authored evaluation split contains four underlying cases and
+produced 112 rows across policy and evidence conditions. Of these,
+76 were eligible recovery attempts, 59 committed a replacement,
+and all 59 committed schedules were audited. Rows for missing input
+and restoration were retained outside the eligible-recovery
+denominator. Each evidence condition contributed 38 eligible
+attempts. Evidence off produced 29 audited commits, 17 of which were
+classified as incorrect. Evidence on produced 30 audited commits,
+20 of which were classified as incorrect. Incorrect commits in
+these totals include audit failures that can also occur under a
+structured incident. The aggregate comparison therefore does not
+establish that corroboration reduces incorrect commitments on this
+split, nor does it attribute all audit failures to translation.
+Evidence on yielded three required clarifications and no
+unnecessary clarifications, compared with zero required and three
+unnecessary clarifications with evidence off.
+
+The structured evidence-off control isolates five audit failures
+among nine commits. The independent audit flagged one inventory
+shortfall, two worker-availability violations, and two omissions
+that lacked authorization in the reference state. These counts
+show where incorrect commits persist even with trusted incident
+fields.
+
+A separate factory latency check replayed one disruption across
+four policies on isolated copies of a 168-operation baseline.
+Each policy committed after an optimal solver result. These rows
+are excluded from the independent audit rates above. The checked
+canonical starting-state digest identifies the actual baseline
+assignments and resource state. Node timers record individual
+visits and wall time; unavailable timestamps remain missing.
+
+\subsection{Shared Work During Clarification}
+
+Three held-out machine-outage cases produced five matched reply
+draws per policy. On those draws, the shared-prefix policy completed
+six productive machine-minutes before usable clarification, with
+zero invalid starts and two missed clarification deadlines. The
+top-interpretation policy produced seven productive machine-minutes
+and two invalid starts. Immediate hold and the robust schedule
+each produced zero productive machine-minutes and zero invalid
+starts. These aggregate minutes describe the five draws, including
+cases with no common productive prefix and an omitted
+interpretation. They do not estimate production frequencies.
+
+\subsection{Live Translation Pilot}
+
+Gemini 3.5 Flash Lite received 12 synthetic reports from the
+translation fidelity corpus, four for each resource type. The replay
+prompt used a public clock value of 480. The collector made one
+translation call per report at a ceiling of 10 requests per minute.
+All 12 calls succeeded and all 12 replies passed the replay record
+parser. Median request time was 1.91 seconds, with an observed
+range of 0.76 to 4.10 seconds. The provider recorded 7,425 input
+tokens and 810 output tokens across the 12 requests. This pilot
+measures request latency and record validity on the pilot reports.
+Semantic recovery and end-to-end latency require separate
+evaluation against independently labeled held-out outcomes.
+
+\subsection{Cached Replay of Held-Out Gemini Translations}
+
+The authored evaluation split has 12 report variants with
+nine distinct public prompts after removing the target instance
+name. We captured one reply per distinct prompt and reused it
+across matched cases and evidence modes. All nine provider
+requests succeeded, with median elapsed request time of 1.12
+seconds. Replay rebinds only the instance identifier in otherwise
+valid captured JSON. The solver and database run locally on each
+attempt. The structured and deterministic text policies serve
+as controls, and the cached arm invokes no live provider during
+recovery.
+
+With evidence off, the cached translation arm produced five
+commits from nine eligible recoveries, of which two passed the
+independent audit. With evidence on, it produced seven commits,
+also with two passing the audit. The ambiguous machine report
+led to an abstention with evidence off and a required
+clarification with evidence on. The structured control yielded
+four passing audits out of nine commits for each evidence
+condition. Thus both source grounding and downstream schedule
+consistency affect the endpoint on this split. The timings of
+the cached replay describe local processing and are reported
+separately from the live request timings.
+
+\subsection{Same-Fixture QAOA and CP-SAT}
+
+The benchmark fixture has nine retained placement variables.
+CP-SAT proved weighted tardiness one with makespan two. We ran
+1,024 shots for each depth and seed. The best independently valid
+sample in every cell matched the reference tardiness and makespan.
+Table~\ref{tab:qaoa-feasible-shots} reports the feasible shot counts.
+Feasibility varied across seeds and did not improve monotonically
+with circuit depth. In particular,
+depth three produced 2 and 30 feasible shots at seeds 17 and 42,
+respectively. These are simulator observations for one fixture.
+
+\begin{table}[!t]
+\caption{Feasible QAOA shots out of 1,024 on the nine-variable fixture.}
+\label{tab:qaoa-feasible-shots}
+\centering
+\small
+\begin{tabular}{rrrr}
+\hline
+Seed & $p=1$ & $p=2$ & $p=3$\\
+\hline
+17 & 5 & 26 & 2\\
+42 & 3 & 14 & 30\\
+73 & 41 & 51 & 47\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Offline Repair on Matched Placement Domains}
+
+On the saved outage fixture, the full CP-SAT reference proved zero
+tardiness. Both restricted encodings exceeded a one-qubit ceiling.
+At a ceiling of 32, direct-impact selection used four variables
+and had an exact restricted optimum of two. Dependency-aware
+selection used 24 variables and recovered the full optimum of
+zero. Thus, in this fixture, the larger neighborhood removes a
+restriction loss of two weighted tardiness units.
+
+The classical sampler returned 128 feasible shots of 128 on the
+direct domain, and Aer returned 35 of 128. Both reached the
+restricted optimum of two. On the dependency-aware domain, the
+classical sampler returned 35 feasible shots of 128 and reached
+zero tardiness. Aer returned zero feasible shots of 128 at depth
+one, so no sample objective or sampling gap is defined. The
+result illustrates why a better restricted optimum and better
+sampling performance must be reported separately.
+
+\subsection{Placement-Budget Sweep}
+
+We crossed four saved outage states with logical ceilings of 8,
+16, 24, and 32 and seeds 17, 42, and 73. Three states came from
+the authored evaluation split. For those states the first outage
+at occurrence intersected no movable incumbent operation.
+Both neighborhood policies therefore selected zero variables at
+all ceilings. The runner preserved all 72 corresponding zero-width
+QAOA rows without submitting shots. These cases measure whether an
+authored disruption actually induces a valid quantum subproblem
+under the benchmark's cutoff rule.
+
+Table~\ref{tab:repair-budget-sweep} gives the full sweep for the
+remaining fixture. All nonempty Aer runs returned final shots
+at the COBYLA iteration limit. At ceiling 16, the wider domain
+already attained the full exact optimum, but the only valid Aer
+shot had tardiness four. At ceilings 24 and 32, neither yielded a
+valid Aer shot across the three seeds. Both ceilings admitted the
+same 24-variable domain and reproduced the same counts with
+matched seeds. The direct domain repeated across all ceilings.
+These repeated cells describe constraint budgets and do not add
+independent observations.
+
+\begin{table}[!t]
+\caption{Feasible shots on the nonempty outage fixture in
+the first sweep. Each cell aggregates three seeds with 128
+shots per seed.}
+\label{tab:repair-budget-sweep}
+\centering
+\small
+\begin{tabular}{llrrrr}
+\hline
+Policy & Ceiling & Bits & $T_R$ & Classical & Aer\\
+\hline
+Direct     & 8--32 & 4  & 2 & 384 & 104\\
+Dependency & 8     & 4  & 2 & 384 & 104\\
+Dependency & 16    & 15 & 0 & 141 & 1\\
+Dependency & 24--32 & 24 & 0 & 96 & 0\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Outages That Affect Movable Work}
+
+We constructed a separate controlled sweep from the three
+evaluation layouts. In each layout the outage begins at the
+scheduled start of the last operation. Its four durations end
+after one minute, at the end of that operation's slot, four
+minutes after the slot, or at the study horizon. The horizon is
+six minutes beyond the incumbent's final completion. This produces
+12 distinct outage cases in three layout groups, with compatible
+starting schedules independently audited before the outage is
+applied.
+
+Full CP-SAT proved an optimum of zero tardiness on 10 cases and
+proved infeasibility on two. The eight ceiling--policy combinations
+per case yielded 96 restricted references, including 76 optima,
+16 infeasible instances, and four over-budget domains. Whenever
+the restricted reference proved an optimum, it matched the full
+reference. The direct and dependency-aware policies had identical
+nonempty placement domains for this family. The targeted outage
+affects the last operation, so this design has limited opportunity
+to select additional successors.
+
+For feasible cases, Table~\ref{tab:movable-quantum} counts one
+result per outage case and seed, collapsing identical retained
+domains across policy and ceiling cells. The classical one-placement
+sampler generated valid schedules on all 3,840 shots in this
+family. Aer produced 653 valid shots out of 3,840. The two
+11-variable cases yielded no feasible Aer shots at any of the
+three seeds. All Aer cells in this sweep used depth one and
+returned samples at the iteration limit. The three layout
+groups are the units of replication for wider layout claims.
+
+We also ran depths two and three at ceiling eight on the
+slot-duration outage from each of the three layouts. After
+collapsing identical policy domains, the two eight-variable cases
+yielded 52, 86, and 152 valid Aer shots out of 768 at depths one,
+two, and three. The one-variable case yielded 360, 266, and 314
+valid shots out of 384 at the same depths. The iteration-limited
+comparison shows that the direction of the depth effect differed
+between these domains.
+
+\begin{table}[!t]
+\caption{Feasible Aer shots by retained domain width in the
+movable-work sweep. Identical domains within each case and
+seed are counted once.}
+\label{tab:movable-quantum}
+\centering
+\small
+\begin{tabular}{rrrr}
+\hline
+Bits & Cases & Shots & Feasible shots\\
+\hline
+1  & 1 & 384   & 360\\
+5  & 4 & 1,536 & 216\\
+6  & 1 & 384   & 25\\
+8  & 2 & 768   & 52\\
+11 & 2 & 768   & 0\\
+\hline
+\end{tabular}
+\end{table}

@@ -1,0 +1,53 @@
+\appendices
+\section{Recovery and Benchmark Procedures}
+\label{app:algorithms}
+
+\subsection{Event-Driven Recovery}
+\begin{enumerate}
+\item Validate the typed event or translate the report with the
+      instance resource identifiers and clock. In the evidence
+      experiment, check corroboration before mutating resource state.
+\item Ingest the event idempotently and investigate machine,
+      worker, material, and schedule state. Produce a bounded,
+      validated strategy and compile it with the active schedule.
+\item Preserve fixed assignments, solve the relaxed model for a
+      hint, and solve the setup-aware model. A material warning can
+      trigger a bounded strategy pass after compilation or an
+      unsuccessful solve. Preserve the distinction between
+      infeasibility and an unknown result in the solver status.
+\item Check the candidate, write the versioned schedule, and verify
+      the persisted assignments. The research replay independently
+      reconstructs the physical state at the decision cutoff and
+      audits that schedule.
+\end{enumerate}
+
+\subsection{Clarification and Continuation}
+\begin{enumerate}
+\item Build the ambiguity set and branch constraints from the
+      incident hypotheses, incumbent, and frozen history.
+\item For each candidate reply time in descending order, couple
+      physical actions before the reply across branches and solve
+      for a shared prefix with admissible continuations. Track time
+      limits and audit each returned continuation.
+\item Save the latest verified candidate and its proof status.
+      Dispatch shared work before the reply while the simulated
+      resource state permits it. Select its continuation on usable
+      evidence, or replan if the evidence changes the state or falls
+      outside the original hypothesis set.
+\end{enumerate}
+
+\subsection{Offline Quantum Comparison}
+\begin{enumerate}
+\item Save the incumbent, resource state, and outage. Compute the
+      full classical reference, then build each complete restricted
+      placement domain within its logical budget.
+\item Establish an exact reference on the same retained placements.
+      Encode supported incompatibilities, calibrate where feasible,
+      and record width and proof failures.
+\item For each declared seed, generate classical and QAOA samples
+      on the matched domain. Decode assignments, audit the complete
+      schedule, and count feasible shots using multiplicity.
+\item Report feasible yield and the best audited objective with
+      its reference status. Keep restriction loss, sampling loss,
+      and solver or simulator effort as distinct measurements.
+\end{enumerate}

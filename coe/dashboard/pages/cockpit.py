@@ -27,15 +27,20 @@ def render() -> None:
     _render_history(st.session_state["cockpit_messages"])
 
     # --- user input -------------------------------------------------------
-    prompt = st.chat_input("Describe the disruption to recover from…")
-    if not prompt:
+    reference_clock = st.number_input(
+        "Current factory minute", min_value=0, value=None, step=1,
+        key=f"recovery_clock_{instance_name}",
+    )
+    prompt = st.chat_input("Describe the disruption to recover from…",
+                           disabled=reference_clock is None)
+    if not prompt or reference_clock is None:
         return
 
     st.session_state["cockpit_messages"].append({"role": "user", "content": prompt})
     _render_user_bubble(prompt)
 
     with st.chat_message("assistant"):
-        _run_recovery(instance_name, prompt)
+        _run_recovery(instance_name, prompt, reference_clock)
 
 
 # ------------------------------------------------------------------
@@ -75,34 +80,13 @@ _NODE_LABELS: dict[str, str] = {
 }
 
 
-def _derive_reference_clock(instance_name: str) -> int:
-    from sqlalchemy import text
-    from sqlalchemy.orm import Session
-
-    from coe.db.session import make_engine
-
-    with Session(make_engine()) as session:
-        row = session.execute(
-            text("SELECT id FROM instances WHERE name = :n"),
-            {"n": instance_name},
-        ).mappings().first()
-        if row is None:
-            return 0
-        latest = session.execute(text(
-            "SELECT MAX(se.end_time) FROM schedule_entries se "
-            "WHERE se.instance_id = :iid"
-        ), {"iid": row["id"]}).scalar()
-        return int(latest) if latest else 0
-
-
-def _run_recovery(instance_name: str, narrative: str) -> None:
+def _run_recovery(instance_name: str, narrative: str, reference_clock: int) -> None:
     import streamlit as st
 
     from coe.agents.graph import execute_recovery_streaming
 
     # Capture the active schedule BEFORE recovery runs
     before_entries = _fetch_active_entries(instance_name)
-    reference_clock = _derive_reference_clock(instance_name)
 
     with st.status("Running recovery pipeline…", expanded=True) as status:
         feed_lines: list[str] = []
@@ -148,6 +132,8 @@ def _render_outcome(status: str, state) -> None:
     import streamlit as st
 
     st.markdown(f"**Outcome:** `{status}`")
+    if question := getattr(state, "clarification_question", None):
+        st.warning(question)
 
     solution = getattr(state, "solution", None)
     if solution:
@@ -250,6 +236,8 @@ def _render_diff_animation(instance_name: str, before_entries: list[dict]) -> No
 
 def _outcome_text(status: str, state) -> str:
     parts = [f"Recovery outcome: **{status}**"]
+    if question := getattr(state, "clarification_question", None):
+        parts.append(question)
 
     solution = getattr(state, "solution", None)
     if solution:

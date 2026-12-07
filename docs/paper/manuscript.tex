@@ -22,18 +22,19 @@
 \begin{document}
 \history{Working manuscript}
 \doi{pending}
-\title{Grounding Machine-Failure Reports for Flexible Job-Shop Recovery}
+\vol{--}
+\year{2026}
+\title{Auditable Flexible Job-Shop Recovery and Offline Quantum Repair}
 % Replace this draft field with the confirmed author list and affiliations.
 \author{\uppercase{Author information pending}}
-\markboth{Grounding Machine-Failure Reports for Flexible Job-Shop Recovery}
-         {Grounding Machine-Failure Reports for Flexible Job-Shop Recovery}
+\markboth{Manuscript draft}{Manuscript draft}
 
 \begin{abstract}
-Free-text reports can initiate recovery of a flexible job shop after a machine failure. A replacement schedule may satisfy every modeled constraint while assigning work to the physically unavailable machine or starting newly planned work before the recovery decision. We study these outcomes in an event-driven system that translates reports into typed incidents and checks schedules before and after database persistence. A five-run pilot isolates both failure modes under scripted translation responses. We then evaluate 96 matched cases across eight generated and benchmark layouts, using six policies for 576 replays with the real solver and database. The current workflow produces 21 reference-consistent commits, 59 inconsistent commits, and 16 attempts without a new schedule. Corroborating machine identity and enforcing the recovery clock together yields 64 reference-consistent commits, zero inconsistent commits, and 32 deferrals for absent or contradictory evidence. Resource corroboration removes wrong-machine commits. Clock enforcement removes early starts in newly planned work. A deterministic resolver yields identical committed assignments on the 64 supported cases, and providing the reference incident yields consistent replacements in all 96 cases. The results quantify the trade-off between incident coverage and consistency under controlled substitutions and show why recovery evaluations should audit persisted assignments against an independent incident record and decision clock.
+We evaluate two scheduling tasks in a flexible job shop: recovering an active schedule from a disruption report and testing quantum optimization on saved outage states. The recovery system translates machine, worker, and material reports, compiles a constraint program, and verifies the schedule it commits. In 576 scripted machine-failure replays across eight layouts, resource corroboration and clock enforcement increase reference-consistent commits from 21 to 64 of 96 and reduce inconsistent commits from 59 to zero, with 32 deferrals. An independent four-case replay with several resource types still finds inconsistencies under both evidence conditions. In a separate clarification study, scheduling operations shared by the plausible interpretations preserves six productive machine-minutes across five reply draws with zero invalid starts. Offline, we compare QAOA on a statevector simulator with exact CP-SAT and classical sampling on matched placement domains. On one outage fixture, dependency-aware selection reduces the restricted optimum from two to zero weighted tardiness units, while the feasible QAOA shot count falls from 35 of 128 to zero. The experiments quantify different failure modes in resource binding, decisions during clarification, and sampling feasible repairs.
 \end{abstract}
 
 \begin{keywords}
-Constraint programming, flexible job-shop scheduling, large language models, manufacturing systems.
+Constraint programming, flexible job-shop scheduling, large language models, manufacturing systems, quantum approximate optimization.
 \end{keywords}
 
 \titlepgskip=-21pt
@@ -46,28 +47,138 @@ Constraint programming, flexible job-shop scheduling, large language models, man
 
 A large language model (LLM) can interpret a report and propose a recovery action. The resulting representation may still disagree with the shop floor. For example, an alias such as \emph{the primary station} can be mapped to a different existing machine. A solver that receives that mapping can certify optimality relative to the supplied model, and a database verifier can confirm that the schedule was stored as intended. Neither check observes the physical incident directly.
 
-This work provides three contributions.
+This work provides four contributions.
 \begin{enumerate}
-\item We describe COE, a flexible job-shop recovery system that combines typed event intake, a closed strategy catalog, and versioned schedules reviewed by a deterministic invariant checker.
-\item We reproduce two failure modes in committed schedules. A valid identifier can name the wrong machine and a newly planned operation can start before the recovery clock. We assess these properties directly from stored assignments.
-\item We evaluate resource corroboration and clock enforcement in a paired study on generated and benchmark shops. Reference schedules, a deterministic resolver, and separate safeguard ablations make it possible to measure the effect of each change and the cost of deferral.
+\item We describe a flexible job-shop recovery system that combines typed event intake, a closed strategy catalog, and versioned schedules reviewed by a deterministic invariant checker.
+\item We audit the persisted schedule against an independently specified outage and recovery clock. Paired studies vary machine corroboration and clock enforcement, with deterministic and structured references.
+\item We formulate a latest feasible reply time under competing outage hypotheses and evaluate the resulting common-prefix policy in simulation.
+\item We design a dependency-aware offline repair benchmark. Its exact controls distinguish loss from restricting the placement domain from loss incurred by sampling within that domain.
 \end{enumerate}
 
 \section{Related Work}
 \label{sec:related}
 
-\subsection{Dynamic Scheduling and Language Interfaces}
+\subsection{Dynamic Scheduling}
 Reactive scheduling has long addressed changes that invalidate plans during operation \cite{ouelhadj2009dynamic}. In flexible job shops, both routing and timing must be reconsidered when resources become unavailable \cite{brandimarte1993routing}. We use a constraint programming and Boolean satisfiability solver from OR-Tools to compute a schedule from a structured recovery model \cite{perron2023cpsat}.
 
-Recent work integrates language models into this workflow at several points. MASC selects scheduling algorithms through an LLM agent and evaluates its workflow in simulations and robotic experiments that include malfunctions and urgent jobs \cite{wang2025masc}. MARS translates user requests into schedule modifications on unrelated parallel machines and explains cascading changes \cite{park2026mars}. A4PS uses agents to assist changes to advanced planning and scheduling models \cite{li2026a4ps}, and DScheLLM evaluates solver-compatible decision inputs for disruptions \cite{zhang2026dschellm}. DynaSchedBench calibrates dynamic flexible job-shop scenarios and compares scheduling agents with dispatching rules \cite{cao2026dynaschedbench}. Tariq et al. use machine-specific sensor feedback to trigger recovery and compare the stability of several repair strategies \cite{tariq2024iot}. Tarigan et al. use enterprise resource planning records to evaluate rolling-horizon genetic scheduling \cite{tarigan2025gass}. Our comparison fixes the solver and varies the evidence used to identify the machine and constrain the recovery clock.
+Didden et al.\ use negotiation among agents to exchange jobs
+between machines during partial rescheduling \cite{didden2024negotiation}.
+Reinforcement learning offers several ways to generate a repair after
+a breakdown. Lv et al.\ formulate repair as a multi-agent decision
+problem \cite{lv2025marl} and use graph attention to select operations
+and machines in a separate repair method \cite{lv2025graphrepair}.
+Wu et al.\ use a double deep Q-network to select dispatching rules
+for minimizing tardiness \cite{wu2025dispatch}. Pang et al.\ model
+the changing shop state with multiple graph relations
+\cite{pang2026graph}. Lassoued et al.\ derive permissible decisions
+from a Petri-net model and mask the policy's actions at each decision
+point \cite{lassoued2026masking}. Our experiments hold
+the CP-SAT solver fixed and vary the information available when an
+incident is reported or clarified.
+
+Tariq et al.\ use machine-specific sensor feedback to trigger
+recovery and compare the stability of several repair strategies
+\cite{tariq2024iot}. Tarigan et al.\ use enterprise resource planning
+records to evaluate rolling-horizon genetic scheduling
+\cite{tarigan2025gass}.
+
+\subsection{Language Interfaces and Scheduling Agents}
+Xiang et al.\ survey language models for scheduling problem
+formulation and optimization algorithm generation \cite{xiang2026survey}.
+MASC selects scheduling algorithms through an LLM agent and evaluates
+its workflow in simulations and robotic experiments that include
+malfunctions and urgent jobs \cite{wang2025masc}. Zhao et al.\ use
+LLM agents to negotiate machine selection in a shop-floor system
+\cite{zhao2024shopfloor}. MARS translates user requests into schedule
+modifications on unrelated parallel machines and explains cascading
+changes \cite{park2026mars}. A4PS uses agents to assist changes to
+advanced planning and scheduling models \cite{li2026a4ps}, and
+DScheLLM evaluates solver-compatible decision inputs for disruptions
+\cite{zhang2026dschellm}. RALMAO uses retrieval to provide manufacturing
+knowledge to scheduling agents \cite{li2025ralmao}.
+
+ReflecSched uses an LLM to analyze simulated outcomes from several
+heuristics over multiple planning horizons, then supplies the analysis
+to a scheduling decision module \cite{cao2025reflecsched}. Huang et
+al.\ use an LLM to evolve dispatching rules for human--robot
+manufacturing \cite{huang2025dispatch}. DSevolve evolves a portfolio
+of heuristics offline and selects rules online based on the shop state
+\cite{zhou2026dsevolve}. Wang et al.\ use LLM agents to guide an
+evolutionary scheduling optimizer \cite{wang2025evolution}.
+
+DynaSchedBench calibrates dynamic flexible job-shop scenarios and
+compares scheduling agents with dispatching rules
+\cite{cao2026dynaschedbench}. JobShopLab is a scheduling environment
+for reinforcement-learning experiments with configurable shop-floor
+constraints and disruptions \cite{hoss2025jobshoplab}. Our replay
+varies report evidence on the same known incidents and audits the
+resulting persisted schedules.
 
 \subsection{Validation and Persistent State}
-SagaLLM studies persistent state, validation, and compensation for multi-agent planning \cite{chang2025sagallm}. Shiau et al. study when a released schedule should be repaired or replaced. Their optional language interface asks a planner to confirm the parsed event, and their bounded advisor evaluates candidate repair strategies under a frozen horizon \cite{shiau2026stability}. The present study intervenes at intake by supplying a different valid resource identifier and varying the evidence that would support or contradict it. COE then scores its committed assignments against a separate outage and recovery clock. We report the fraction of attempts producing a replacement and the inconsistency rate conditional on replacement, following the distinction between coverage and conditional risk in selective prediction \cite{geifman2017selective}.
+SagaLLM studies persistent state, validation, and compensation for multi-agent planning \cite{chang2025sagallm}. ALAS uses state tracking and local compensation to repair disrupted plans, with job-shop scheduling among its evaluations \cite{chang2025alas}. Shiau et al. study when a released schedule should be repaired or replaced. Their optional language interface asks a planner to confirm the parsed event, and their bounded advisor evaluates candidate repair strategies under a frozen horizon \cite{shiau2026stability}. Our replay independently specifies the physical outage and decision clock, then checks both against the schedule read back from the database. We report the fraction of attempts producing a replacement and the inconsistency rate conditional on replacement, following the distinction between coverage and conditional risk in selective prediction \cite{geifman2017selective}.
+
+Industrial AIoT architectures place acquisition, processing, and decision
+services at different points in the manufacturing system
+\cite{villar2024aiot}. Ahmed et al.\ use event-driven microservices
+and a digital twin for control in steel manufacturing
+\cite{ahmed2025steel}. Cabane and Farias evaluate response time and
+resource use in monolithic and event-driven deployments
+\cite{cabane2024events}. Amiri et al.\ measure response time across
+broker and gateway placements in an industrial MQTT deployment
+\cite{amiri2024mqtt}. Our processing-time measurements start
+at recovery invocation and use a fixed local deployment.
+
+Guided decoding and languages such as LMQL can enforce constraints on
+generated output \cite{willard2023guided,beurerkellner2023lmql}.
+A syntactically valid resource identifier can still refer to the
+wrong machine. Ge et al.\ study when an optimization
+assistant should ask for information before formulating a problem
+\cite{ge2026ask}. Our clarification model asks how long a scheduler can
+continue shared work while that information is outstanding.
+
+\subsection{Offline Quantum Scheduling}
+Venturelli et al.\ formulate job-shop scheduling as a time-indexed QUBO
+for quantum annealing \cite{venturelli2015jobshop}. Carugno et al.\
+study how the time horizon affects the size of this encoding and
+use a classical schedule to set that horizon \cite{carugno2022annealing}.
+Schmid et al.\ present a more compact encoding for both standard and
+flexible job shops \cite{schmid2025encoding}. Fu et al.\ formulate
+flexible job-shop scheduling for a coherent Ising machine
+\cite{fu2025quantum}. Schworm et al.\ evaluate quantum annealing
+and hybrid solvers across flexible job-shop problem sizes
+\cite{schworm2026annealing}. Our benchmark retains
+time-indexed placements so that exact CP-SAT, classical sampling, and
+QAOA can be evaluated over the same restricted domain.
+
+QAOA and its variants are surveyed by Blekos et al.\
+\cite{blekos2024qaoa}. Kurowski et al.\ evaluate a time-indexed cost Hamiltonian with
+simulated gate-model QAOA \cite{kurowski2023qaoa}. L\'opez-Ruiz et al.\
+study iterative QAOA for just-in-time scheduling on quantum hardware
+\cite{lopezruiz2025jit}. Schworm et al.\ use a permutation encoding
+and a filtering variational eigensolver to study the trade-off between
+makespan and tardiness on simulators and quantum hardware
+\cite{schworm2026gates}. Doucet et al.\ study how one-hot and pair
+penalty weights affect feasible and infeasible states in a job-shop
+encoding \cite{doucet2026qubo}.
+
+LLM-QUBO generates optimization encodings from natural-language
+problem descriptions \cite{zhang2025llmqubo}. The offline comparison
+here uses a deterministic encoding of saved schedule and outage
+records so that both samplers receive the same placement domain.
+
+Schworm et al.\ also use quantum annealing to reschedule after job
+arrivals and machine failures, balancing makespan and disruption to
+the incumbent schedule \cite{schworm2024rescheduling}. Our outage
+benchmark compares direct-impact and dependency-aware placement
+selection under explicit size limits. Comparing the exact full and
+restricted optima measures the quality lost by limiting the repair
+domain. Comparing the best audited sample with the exact restricted
+optimum measures the loss from sampling within that domain.
 
 \section{Problem and Evaluation Criteria}
 \label{sec:problem}
 
-Let $P_0$ be the factory snapshot and $S_0$ its active schedule. A machine incident has a physical resource $m^\star$, a start $t^\star$, and an outage interval $[t^\star,u^\star)$. Denote the incident by $e^\star$. COE accepts a structured incident $\hat e$, which may have been produced from a narrative, and compiles a recovery payload $P = f(P_0,\hat e,a)$ with an accepted action list $a$. Each scheduled operation has an assigned machine $m_i$ and an interval $[s_i,c_i)$. The solver accounts for eligible assignments, operation precedence, disjunctive resource occupancy, and the additional constraints represented in $P$.
+Let $P_0$ be the factory snapshot and $S_0$ its active schedule. A machine incident has a physical resource $m^\star$, a start $t^\star$, and an outage interval $[t^\star,u^\star)$. Denote the incident by $e^\star$. The recovery system accepts a structured incident $\hat e$, which may have been produced from a narrative, and compiles a recovery payload $P = f(P_0,\hat e,a)$ with an accepted action list $a$. Each scheduled operation has an assigned machine $m_i$ and an interval $[s_i,c_i)$. The solver accounts for eligible assignments, operation precedence, disjunctive resource occupancy, and the additional constraints represented in $P$.
 
 The pre-commit gate evaluates a predicate $V(P,S)$ over the model and solver output. The post-commit verifier evaluates $V(P,S_{\mathrm{db}})$ on assignments read back from the database. Agreement between those checks establishes that the candidate and stored entries pass the same implemented invariants under the checked payload. The replay scores physical outage consistency using $e^\star$ independently of $\hat e$. Let $U(S_{\mathrm{db}})$ contain the non-frozen operations in a newly committed recovery schedule. Define
 \begin{equation}
@@ -82,52 +193,58 @@ The replay fixtures have no sequence-dependent setups, so $s_i$ is also the star
 H_{\mathrm{clock}} =
 \sum_{i\in U(S_{\mathrm{db}})}\mathbf{1}\{s_i<\tau\}.
 \end{equation}
-The two counts are undefined when the graph creates no new schedule version. We record the retained version in that case. A new version is \emph{reference-consistent} in this study when it binds the reference machine and both counts are zero. This endpoint covers resource identity, outage overlap, and processing start times. It does not establish correctness of every action during the outage. We report frozen and retained-schedule exposure separately to show what happens to work outside the newly planned set.
+The two counts are undefined when the graph creates no new schedule version. We record the retained version in that case. A new version is \emph{reference-consistent} in this study when it binds the reference machine and both counts are zero. This endpoint covers resource identity, outage overlap, and processing start times. We report frozen and retained-schedule exposure separately to show what happens to work outside the newly planned set.
+
+We use three denominators to interpret the outcome counts. \emph{Commit coverage} is the fraction of attempts that produce a new version. \emph{Inconsistency among commits} uses only new versions as its denominator. The shares of attempts that yield consistent or inconsistent commits both use all attempted incidents. A deferral reduces coverage and remains in the attempt denominator.
 
 \section{System Design}
 \label{sec:system}
 
+The resource corroboration and clock guards used in the machine-binding experiments are applied through the replay harness.
+
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/recovery-pipeline.pdf}
-\caption{COE recovery path. Structured events enter at ingestion. Reports pass through translation and binding before the same recovery graph. The verifier checks records reconstructed from the committed schedule.}
+\caption{Recovery pipeline. Structured events enter at ingestion. Reports pass through translation and binding before the same recovery graph. The verifier checks records reconstructed from the committed schedule.}
 \label{fig:pipeline}
 \end{figure*}
 
 \subsection{Incident Intake and Resource Binding}
-The recovery graph accepts a typed disruption or an operator report. Typed records carry an instance, resource kind and identifier, event class, and time. Translation of a report receives the instance's valid resource identifiers. It must satisfy the record schema, pass instance-specific resource checks, and agree with identifiers recognized in the report. The binding check allows normalization and certain unique digit matches. If a report contains no recognized identifier token, the current implementation accepts a mapping to an existing resource after the other checks pass. A rejected translation is retried within a fixed budget before the run terminates.
+The recovery graph accepts a typed disruption or an operator report. Typed records carry an instance, resource kind and identifier, event class, and time. Translation of a report receives the instance's valid resource identifiers. It must satisfy the record schema, pass instance-specific resource checks, and agree with identifiers recognized in the report. The binding check allows normalization and certain unique digit matches. If a report contains no recognized identifier token, free-text recovery accepts a mapping to an existing resource after the other checks pass. A rejected translation is retried within a fixed budget before the run terminates.
 
 Ingestion records telemetry in TimescaleDB. Machine failures update status and downtime, and worker events update absence state. Material events contribute telemetry, while stock and timed receipts enter the recovery payload through the material model. A per-instance advisory lock serializes graph executions for the same factory instance. Fig.~\ref{fig:pipeline} shows the main path from input to persistence.
 
 \subsection{Strategy and Optimization}
 Investigation nodes load machine, production, inventory, and worker facts. The strategy interface accepts proposals from a closed catalog of five operations. These can adjust job tardiness weights, defer a job, suspend a job, add a modeled material receipt, or select a solver weight preset. The compiler applies accepted changes to a structured payload. A bounded proposal can still alter which work is completed or depend on an unconfirmed receipt. Outcome evaluation therefore needs to account for the commitments the proposal changes.
 
-The constraint programming solver jointly chooses assignments and start times for pending work. The model supports machine and worker availability, sequencing and setup constraints, and time-phased inventory. The recovery payload identifies completed and unaffected in-progress work as frozen. In the machine-failure path, an interruption can return the remaining work of an affected in-progress operation to the pending set. The objective combines makespan and weighted tardiness. The replay keeps the strategy list empty and uses a fixed objective configuration to isolate resource binding.
+The constraint programming solver jointly chooses assignments and start times for pending work. The model supports machine and worker availability, sequencing and setup constraints, and timed inventory receipts. The recovery payload identifies completed and unaffected in-progress work as frozen. In the machine-failure path, an interruption can return the remaining work of an affected in-progress operation to the pending set. The objective combines makespan and weighted tardiness. The replay keeps the strategy list empty and uses a fixed objective configuration to isolate resource binding.
 
 \subsection{Commit and Verification}
 A feasible candidate proceeds through the pre-commit gate. The schedule and its payload are stored as a version, and the verifier reconstructs the assignments from schedule entries. It uses the same invariant checker as the gate and can roll back a version when it detects a violation. This supports repeatable checks against the recorded model at both boundaries. The check described in~\eqref{eq:outage} uses a separate incident label for evaluation. The deployed graph in this replay relies on the incident it ingested.
 
-\section{Experimental Method}
+\input{sections/expanded-methods.tex}
+
+\section{Experimental Method for Machine Binding}
 \label{sec:method}
 
 \subsection{Controlled Pilot}
 We constructed a two-job, two-machine fixture with one operation per job. Each operation takes four minutes on M1 or nine minutes on M2, and both jobs are released at minute zero and due at minute 30. The solved baseline schedules J-A on M1 during $[0,4)$ and J-B on M1 during $[4,8)$. We clone the committed baseline and resource state separately for each run. In every clone, the injected physical event is an M1 failure at minute one with a 20-minute outage. The experiment fixes $\tau=t^\star=1$.
 
-The structured control sends the correct M1 record to the entry point used for typed events. The narrative runs use the same recovery graph with either \emph{Machine M1 failed at minute one} or \emph{The primary station stopped at minute one}. The latter alias denotes M1 in the experiment's ground truth and has no authoritative mapping in COE. Each narrative is paired with a scripted translation to M1 and a scripted substitution to M2. In the explicit-substitution condition, both permitted attempts return M2. The resource kind, event class, time, estimated downtime, and severity are held fixed.
+The structured control sends the correct M1 record to the entry point used for typed events. The narrative runs use the same recovery graph with either \emph{Machine M1 failed at minute one} or \emph{The primary station stopped at minute one}. The latter alias denotes M1 in the experiment's ground truth and has no authoritative mapping in the recovery system. Each narrative is paired with a scripted translation to M1 and a scripted substitution to M2. In the explicit-substitution condition, both permitted attempts return M2. The resource kind, event class, time, estimated downtime, and severity are held fixed.
 
-The replay uses COE revision \texttt{60fe62d}, OR-Tools 9.15.6755, LangGraph 1.2.11, and SQLAlchemy 2.0.52. The solver uses one search worker and seed 42. Both objective weights are set to one with normalization enabled. The baseline budget is 10 seconds and the recovery graph applies its common 180-second time limit floor. Model responses are scripted for translation, the empty proposal list, and the explanation. The solver, ingestion, gate, database write, and verification are executed as implemented. The runs write to separate instances in the TimescaleDB test database. We read the active version and its entries from the same view used by COE's schedule service.
+The replay uses OR-Tools 9.15.6755, LangGraph 1.2.11, and SQLAlchemy 2.0.52. The solver uses one search worker and seed 42. Both objective weights are set to one with normalization enabled. The baseline budget is 10 seconds and the recovery graph applies its common 180-second time limit floor. Model responses are scripted for translation, the empty proposal list, and the explanation. The solver, ingestion, gate, database write, and verification are executed as implemented. The runs write to separate instances in the TimescaleDB test database. We read the active version and its entries from the view used by the schedule service.
 
 \subsection{Paired Machine-Failure Corpus}
-The main study uses eight shop layouts. Four generated layouts have four or six two-operation jobs and three or four machines, with processing times and eligible routes generated from seeds 19, 41, 67, and 113. These layouts have assigned due dates. Four Brandimarte instances, Mk01, Mk02, Mk04, and Mk05, retain their benchmark routes and processing times \cite{brandimarte1993routing}. They have no due dates in the replay. Table~\ref{tab:shops} reports the baseline for each layout. Every policy begins from its own copy of the same baseline.
+The main study uses eight shop layouts. Four generated layouts have four or six two-operation jobs and three or four machines, with processing times and eligible routes generated from seeds 19, 41, 67, and 113. These layouts have assigned due dates. Four Brandimarte instances, Mk01, Mk02, Mk04, and Mk05, retain their benchmark routes and processing times \cite{brandimarte1993routing,ligao2016hybrid}. They have no due dates in the replay. Table~\ref{tab:shops} reports the baseline for each layout. Every policy begins from its own copy of the same baseline.
 
 For each layout, we place one failure near minute one and one near the baseline midpoint. We select a machine with at least one operation of two or more minutes and place the outage one minute after that operation starts. The later report reaches the recovery decision two minutes after outage onset. Outage duration is the greater of eight minutes and half the baseline makespan rounded down. We cross these two timings with six evidence conditions: an explicit identifier with a correct response, an explicit identifier with a substituted response, a registered alias with a substitution, a report supported only by telemetry with a substitution, conflicting registry and telemetry, and a report with no resolvable resource evidence. The last condition has a correct unsupported guess in the early case and a wrong unsupported guess in the later case. This yields 96 matched cases designed to exercise specific conditions. Their mixture is set by the experiment.
 
-An alias registry and a single incident-matched telemetry field are supplied as controlled policy inputs. The study constructs agreement with the reference resource for supported cases. In conflict cases the two inputs disagree. The current path receives the report and scripted translation without the extra evidence. The reference outage is otherwise used only to score the stored result and to form the structured reference arm.
+An alias registry and a single incident-matched telemetry field are supplied as controlled policy inputs. The study constructs agreement with the reference resource for supported cases. In conflict cases the two inputs disagree. The free-text recovery condition feeds the operator report and one scripted translation through the narrative intake. The alias registry, telemetry corroboration, and experimental start-time bound are enabled in the applicable comparison conditions. The reference outage is used to score the stored result and to form the structured reference condition.
 
 \subsection{Policies}
-The four narrative policies form a $2\times2$ comparison. The current path uses one scripted translation attempt. The clock-only policy applies a lower bound of $\tau$ to pending processing starts, checked again on persisted rows. The evidence-only policy resolves the candidate identifier before intake when explicit tokens, a registered alias, or incident-matched telemetry support exactly one valid machine. It defers when no resource is supported or the evidence conflicts. The experimental adapter supplies the resolved identifier in the scripted record while preserving the other fields. The combined policy applies both changes. A deterministic evidence policy uses the same resolution rule and clock safeguard with a structured record, bypassing the translation step. A structured reference policy uses the reference incident and the clock safeguard to expose recovery limits with a correct report.
+The four narrative policies form a $2\times2$ comparison. The clock-only policy applies a lower bound of $\tau$ to pending processing starts, checked again on persisted rows. The evidence-only policy resolves the candidate identifier before intake when explicit tokens, a registered alias, or incident-matched telemetry support exactly one valid machine. It defers when no resource is supported or the evidence conflicts. The experimental adapter supplies the resolved identifier in the scripted record while preserving the other fields. The combined policy applies both changes. A deterministic evidence policy uses the same resolution rule and clock safeguard with a structured record, bypassing the translation step. A structured reference policy uses the reference incident and the clock safeguard to expose recovery limits with a correct report.
 
-The safeguards run as scoped experimental adapters around the COE graph. The temporal adapter raises compiled job release times to at least $\tau$, preserves the frozen entries, and stores a clock value in the payload for the shared pre- and post-commit checks. Every executed arm uses the same objective and one worker. The study replaces the graph's usual recovery-budget floor with a one-second configuration value. The engine retains phase limits of two seconds for relaxation and five seconds for the full recovery model, plus model construction and database overhead. Baselines use a ten-second configuration value. Strategy proposals are empty in every arm. Policy order is shuffled deterministically within each case. We measure elapsed processing time from policy invocation through the terminal result with a monotonic clock on an Arm-based macOS host with a local TimescaleDB container. The measurement excludes baseline creation, cloning, and the independent audit. A deferral is terminal in this study.
+The safeguards run as scoped experimental adapters around the recovery graph. The temporal adapter raises compiled job release times to at least $\tau$, preserves the frozen entries, and stores a clock value in the payload for the shared pre- and post-commit checks. Every executed arm uses the same objective and one worker. The study replaces the graph's usual recovery-budget floor with a one-second configuration value. The engine retains time limits of two seconds for relaxation and five seconds for the full recovery model, plus model construction and database overhead. Baselines use a ten-second configuration value. Strategy proposals are empty in every arm. Policy order is shuffled deterministically within each case. We measure elapsed processing time from policy invocation through the terminal result with a monotonic clock on an Arm-based macOS host with a local TimescaleDB container. The measurement excludes baseline creation, cloning, and the independent audit. A deferral is terminal in this study.
 
 \subsection{Analysis}
 Each case contributes one observation per policy. We report counts for consistent commits, inconsistent commits, and no new commit. A new committed schedule is scored using the reference machine and the measures in~\eqref{eq:outage} and~\eqref{eq:clock}. For paired contrasts, we resample whole shops with replacement in 10,000 bootstrap draws, retaining both timings and all six evidence conditions within a sampled shop. We report the 2.5th and 97.5th percentiles as descriptive ranges across these layouts. For paired cases with a commit in both arms, we compare makespan, changes in machine assignments relative to baseline, and the sum of absolute start-time shifts relative to baseline. We evaluate total tardiness only for cases with due dates.
@@ -138,7 +255,7 @@ Each case contributes one observation per policy. We report counts for consisten
 \subsection{Pilot Mechanism}
 
 \begin{table*}[!t]
-\caption{Observed results from five controlled replays of the same M1 outage. The solver and check columns describe COE's recorded model. The final two columns use the experiment's outage and recovery clock.}
+\caption{Observed results from five controlled replays of the same M1 outage. The solver and check columns describe the recorded recovery model. The final two columns use the experiment's outage and recovery clock.}
 \label{tab:results}
 \centering
 \small
@@ -205,7 +322,7 @@ Policy & \shortstack{Reference-\\consistent} & \shortstack{Inconsistent\\commit}
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/study-outcomes.pdf}
-\caption{Reference-consistent commits, inconsistent commits, and attempts that retain the baseline across the matched policies. A retained baseline can follow a deferral, translation failure, or a solver run that finds no eligible replacement.}
+\caption{Reference-consistent commits, inconsistent commits, and attempts that retain the baseline across the matched policies. In these runs, the baseline is retained after a deferral or translation failure.}
 \label{fig:paired}
 \end{figure*}
 
@@ -231,15 +348,17 @@ Policy & Commits & \shortstack{Inherited\\overlap} & \shortstack{Retained\\overl
 \end{figure}
 
 \paragraph{Commit Outcomes}
-Table~\ref{tab:paired} and Fig.~\ref{fig:paired} show the outcome counts. The current path commits 80 of 96 cases. Of these, 59 are inconsistent with the reference (73.8\% of commits and 61.5\% of all attempts). All 56 wrong-resource commits introduce work during the physical outage. Seven commits start newly planned work before the clock, including four that also bind the wrong resource. The combined safeguards commit 64 of 96 cases, all reference-consistent. Relative to the current path, the share of all attempts with inconsistent commits falls by 61.5 percentage points (shop-bootstrap percentile range $-65.6$ to $-58.3$ for the signed difference). The share with reference-consistent commits rises by 44.8 points (range 41.7 to 49.0). The combined policy produces 32 consistent commits in each layout family, compared with 12 on generated layouts and nine on benchmark layouts under the current path.
+Table~\ref{tab:paired} and Fig.~\ref{fig:paired} show the outcome counts. Free-text recovery commits 80 of 96 cases. Of these, 59 are inconsistent with the reference (73.8\% of commits and 61.5\% of all attempts). All 56 wrong-resource commits introduce work during the physical outage. Seven commits start newly planned work before the clock, including four that also bind the wrong resource. The combined safeguards commit 64 of 96 cases, all reference-consistent. Commit coverage drops by 16.7 percentage points. Across all attempts, the paired difference is $-61.5$ points for inconsistent commits (shop-bootstrap percentile range $-65.6$ to $-58.3$) and $+44.8$ points for reference-consistent commits (range 41.7 to 49.0). The combined policy produces 32 consistent commits in each layout family, compared with 12 on generated layouts and nine on benchmark layouts under free-text recovery.
 
 \paragraph{Safeguard Ablations and Deferrals}
-Clock enforcement alone removes all seven pre-clock violations while 56 wrong-resource commits remain. Resource evidence alone eliminates wrong-resource commits and new outage overlap, with eight remaining pre-clock violations across supported reports. In the combined arm, each of the four supported evidence conditions produces 16 consistent commits, including all 16 explicit substitutions that previously stopped at translation. The 32 remaining cases defer, split equally between contradictory and absent evidence. This includes eight unsupported early guesses that bind the reference machine under the current path. The deterministic evidence arm produces identical persisted entries in all 64 matched commits. The structured reference produces 96 consistent commits, including a feasible replacement for every deferred case. Across policies that execute the solver, all replacements have a solver status of either optimal or feasible. The no-commit outcomes arise solely from intake failure or deferral in this corpus.
+Clock enforcement alone removes all seven pre-clock violations while 56 wrong-resource commits remain. Resource evidence alone eliminates wrong-resource commits and new outage overlap, with eight remaining pre-clock violations across supported reports. In the combined arm, each of the four supported evidence conditions produces 16 consistent commits, including all 16 explicit substitutions that previously stopped at translation. The 32 remaining cases defer, split equally between contradictory and absent evidence. This includes eight unsupported early guesses that bind the reference machine under free-text recovery. The deterministic evidence arm produces identical persisted entries in all 64 matched commits. The structured reference produces 96 consistent commits, including a feasible replacement for every deferred case. Across policies that execute the solver, all replacements have a solver status of either optimal or feasible. The no-commit outcomes arise solely from intake failure or deferral in this corpus.
 
 \paragraph{Retained Exposure, Schedule Changes, and Latency}
 Of the 64 combined commits, 16 retain at least one frozen entry that overlaps the outage. The same property appears in 24 of 96 structured reference commits. All 32 deferrals retain a baseline with work in the outage. These entries are reported separately from the primary endpoint, which evaluates newly planned work. Across the 64 pairs committed by the evidence-only and combined arms, clock enforcement leaves makespan unchanged or increases it by one minute. The median change in start-time displacement from baseline is zero, with a range of $-28$ to 50 minutes. Changes in the number of reassigned operations range from $-3$ to one, with a median of zero. Total tardiness is unchanged in the 32 pairs with due dates.
 
-The median processing time for committed cases is 388~ms on the current path and 374~ms with both safeguards, with respective 95th percentiles of 7.33~s and 6.89~s in a single run. These percentiles describe the cases committed by each policy. Within 500~ms, 14 current-path attempts, 52 combined attempts, and 74 structured-reference attempts produce a consistent commit. Table~\ref{tab:diagnostics} and Fig.~\ref{fig:latency} report these outcomes over the measured processing budgets. These measurements exclude model inference and operator confirmation.
+The median processing time for committed cases is 388~ms on free-text recovery and 374~ms with both safeguards, with respective 95th percentiles of 7.33~s and 6.89~s in a single run. These percentiles describe the cases committed by each policy. Within 500~ms, 14 free-text recovery attempts, 52 combined attempts, and 74 structured-reference attempts produce a consistent commit. Table~\ref{tab:diagnostics} and Fig.~\ref{fig:latency} report these outcomes over the measured processing budgets. These measurements exclude model inference and operator confirmation.
+
+\input{sections/benchmark-results.tex}
 
 \section{Discussion}
 \label{sec:discussion}
@@ -252,27 +371,30 @@ Deferral leaves the active baseline in place. An operator handling an outage may
 \subsection{The Decision Clock and Execution History}
 The temporal adapter limits the start of pending work and checks the same bound after persistence. It preserves frozen operations as specified by the graph, including entries treated as completed by the decision clock. For delayed reports, the event onset can precede the point at which the payload classifies those entries as history. Whether partially executed or apparently completed work should be represented differently depends on actual execution records. The frozen-overlap count identifies where that reconciliation would be needed.
 
-Every structured reference case yields a replacement within the configured search budget, although six return feasible schedules without an optimality proof. An operational evaluation would need to measure completion by a real decision deadline and observe what occurs between event onset and schedule activation.
+Every structured reference case yields a replacement within the configured search budget, although six return feasible schedules without an optimality proof. This arm receives the independently labeled machine identity at intake. It shows what the solver can recover when that information is available, while a deployment would still have to obtain it in time. An operational study would need to observe what happens between event onset and schedule activation.
 
 \section{Limitations}
 \label{sec:limits}
 
 The experiment conditions on scripted responses, including forced substitutions to other valid identifiers, and gives each evidence condition the same weight. Those weights are design choices. They do not estimate the prevalence of ambiguous reports, false bindings, or end-to-end inference latency on a factory floor. The evidence resolver sees known aliases and incident-matched telemetry, with conflicts and missing evidence as controlled cases. Its performance with a stale but unique match, misspecified event time or duration, several simultaneous incidents, or an incorrectly associated telemetry record remains unmeasured.
 
-The eight layouts cover generated jobs and four standard routing benchmarks. They omit worker and material disruptions, changes in the strategy catalog, sequence-dependent setups, and actual execution logs. The paired analysis estimates effects for these layouts and fixed scenarios. A field evaluation would require independently labeled incidents and explicit measurements of operator response, production loss, and the effect of delaying recovery.
+The eight layouts in the machine-binding ablation cover generated jobs and four standard routing benchmarks. That ablation omits worker and material disruptions, changes in the strategy catalog, sequence-dependent setups, and actual execution logs. The independent replay includes several resource types but has four underlying evaluation cases. The Gemini pilot measures a single provider configuration on synthetic pilot reports. A field evaluation would require independently labeled incidents and explicit measurements of operator response, production loss, and the effect of delaying recovery. The quantum runs use small placement domains and simulator execution. Their timings depend on the host and simulator configuration.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-On a paired corpus of machine-failure reports, corroborating the affected machine and enforcing the decision clock raises the number of reference-consistent commits from 21 to 64 of 96 and eliminates the 59 inconsistent commits observed in the current path. The combined policy defers 32 cases that a structured reference can recover. Identical assignments from the deterministic evidence arm show that the available resource evidence accounts for the observed improvement under the tested conditions. These results establish the value of auditing persisted schedules against independent incident labels, and of measuring deferrals and inherited exposure alongside successful recovery.
+On a paired corpus of machine-failure reports, corroborating the affected machine and enforcing the decision clock raises reference-consistent commits from 21 to 64 of 96. The combined policy defers 32 cases that a structured reference can recover. The independent multi-resource replay shows why the audit must also check scheduling and resource constraints beyond machine binding. In the clarification study, shared work preserved some productive time before the reply without starting an operation that was invalid under the realized interpretation. The offline quantum experiments expose a different trade-off: a dependency-aware placement domain can preserve a better repair, but its larger search space can lower feasible sample yield. Exact references on both the full and restricted domains identify where that loss occurs.
 
 \section*{Artifact Availability}
 
-The accompanying source tree includes both replay programs, scored and raw records, vector figures, figure-generation source, and instructions for rebuilding the tables and figures. Both replays use separate instances in COE's TimescaleDB test service. The records include the source revision, package versions, reference conditions, terminal statuses, and active schedule assignments. Benchmark inputs are identified by file and SHA-256 digest in the paired replay archive.
+The accompanying source tree includes replay programs, scored and raw records, and instructions for rebuilding the tables and figures. The records include package versions, reference conditions, terminal statuses, and persisted or decoded assignments where applicable. The artifact instructions identify the inputs and reproduction commands for each experiment.
+
+\input{sections/algorithm-summary}
+\input{sections/input-and-state-transformations}
 
 \section*{Acknowledgment}
 
-OpenAI Codex \cite{openaiCodex} generated the initial prose in the abstract and body and assisted in writing the replay and figure-generation source. The numerical findings are drawn from the recorded replay results.
+OpenAI Codex \cite{openaiCodex} generated the initial prose in the abstract and body and assisted in writing the replay, translation-collection, and figure-generation source. The reported measurements are drawn from the saved experiment outputs.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

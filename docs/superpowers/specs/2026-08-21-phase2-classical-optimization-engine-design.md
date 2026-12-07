@@ -271,6 +271,8 @@ Design principles:
 - Setup times use `from_family: null` for initial setup on a machine.
 - `machine_downtime` entries with `until: null` represent permanent failures. Note: Permanently failed machines are stripped from the `machines` array entirely, and their downtime entries must ALSO be omitted from `machine_downtime` to prevent the solver from throwing a KeyError when looking up the non-existent machine.
 
+> **Amendment 2026-12-02:** Newly built recovery payloads include the decision minute as `reference_clock`. The earliest processing start for a pending operation is the later of the job's effective release time and that minute. Frozen assignments retain their original start and end. Baseline and historical payloads without this field retain their prior behavior.
+
 ## 6. CP-SAT Constraint Model
 
 ### 6.1 Precedence

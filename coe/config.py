@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     benchmark_translation_accuracy: float = 0.90
     recovery_lock_wait_seconds: int = 600
+    recovery_resource_aliases: dict[str, dict[str, tuple[str, str]]] = Field(default_factory=dict)
     e2e_repeats: int = Field(default=10, gt=0)
     publish_output_dir: str = "publication/"
 

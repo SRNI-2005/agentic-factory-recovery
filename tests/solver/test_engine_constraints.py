@@ -41,6 +41,16 @@ def test_frozen_respected():
     assert live[0]["start"] >= 15
 
 
+def test_recovery_clock_bounds_new_processing_and_preserves_history():
+    payload = _fx("frozen_respected")
+    payload["reference_clock"] = 120
+    solution, pending = _one(payload)
+    frozen = next(a for a in solution["assignments"] if a["is_frozen"])
+    assert (frozen["start"], frozen["end"]) == (0, 15)
+    assert pending["start"] == 120
+    assert payload["jobs"][0]["release_time"] == 0
+
+
 def test_deadline_tardiness_computed():
     sol, a = _one(_fx("deadline_tardiness"))
     assert a["end"] == 80

@@ -147,15 +147,12 @@ def _make_st():
     # framework rerenders); the stub just records the call.
     st.rerun = MagicMock()
     st.toast = MagicMock()
-    col_run = MagicMock()
-    col_pause = MagicMock()
     st.sidebar = types.SimpleNamespace(
+        button=MagicMock(return_value=False),
         selectbox=MagicMock(return_value=None),
-        columns=MagicMock(return_value=[col_run, col_pause]),
         # Simulate page toggle (LLM narration); False = degraded auto-fix.
         toggle=MagicMock(return_value=False),
-        radio=MagicMock(return_value="Scripted replay"),  # pre-Task-4 lane
-        _col_run=col_run, _col_pause=col_pause)
+        radio=MagicMock(return_value="Scripted replay"))
     st.status = MagicMock(return_value=MagicMock(
         __enter__=lambda s: s,
         __exit__=MagicMock(),
@@ -350,8 +347,7 @@ def test_recovery_start_paints_before_inline_solve(
 
     def _stub_recovery(*a, **kw):
         # record the mid-solve signal surfaced to the user at solve time
-        # (the floating toast — A3 single-paint contract: the LOG paints
-        # ONCE per pass post-walk; the in-solve visibility is a toast)
+        # as well as the durable status in the log slot.
         st._md_at_solve = [c.args[0] for c in st.toast.call_args_list]
         print("PROBE-RECOVERY narrative:", kw.get("narrative"),
               "clock:", kw.get("reference_clock"))
@@ -362,11 +358,6 @@ def test_recovery_start_paints_before_inline_solve(
 
     from coe.dashboard.pages import simulate
     sim_page = _stub_render_env(monkeypatch, st)
-    # A3 sidebar wiring: Run pressed, Pause not (stub buttons must not
-    # be truthy Magics or a paused render eats the walk).
-    st.sidebar._col_run.button = MagicMock(return_value=True)
-    st.sidebar._col_pause.button = MagicMock(return_value=False)
-
     st.session_state["instance"] = instance
     st.session_state["sim_mode"] = "scripted"
     st.session_state["sim_script"] = str(p)
@@ -381,8 +372,7 @@ def test_recovery_start_paints_before_inline_solve(
     assert "recovery starting" in feed
     assert "recovery NARRATIVE" in feed and "✓" in feed
     assert any("recovery starting" in m for m in st._md_at_solve), (
-        "the mid-solve signal must be surfaced (toast) the moment the "
-        "inline solve begins — the log paints once per pass")
+        "the mid-solve signal must be surfaced the moment the inline solve begins")
 
     # Final-review Fix 2 (AC 8), now via the shared walker: the scripted
     # day ends AT THE BOARD HORIZON — `sim_scripted_clock` carries the
@@ -407,13 +397,10 @@ def _errors_mod():
 
 
 def _live_st():
-    """_make_st wired for the live lane: chat seam + live radio + two
-    sidebar button columns with not-pressed defaults."""
+    """_make_st wired for the live chat and mode switch."""
     st = _make_st()
     st.chat_input = MagicMock(return_value=None)
     st.sidebar.radio = MagicMock(return_value="Live day")
-    st.sidebar._col_run.button = MagicMock(return_value=False)
-    st.sidebar._col_pause.button = MagicMock(return_value=False)
     return st
 
 
@@ -433,6 +420,106 @@ def _seed_live_session(st, instance, press=False):
     st.session_state["sim_speed"] = 30   # paced: one chunk per rerender
     if press:
         st.session_state["sim_run_pressed"] = True
+
+
+def _click_playback(st):
+    button = st.sidebar.button.call_args
+    button.kwargs["on_click"](*button.kwargs["args"])
+
+
+@pytest.mark.parametrize("speed", [30, "instant"])
+@pytest.mark.parametrize("status", ["COMMITTED", "GATE_FAILED"])
+def test_typed_disruption_keeps_board_and_status_visible_during_recovery(
+        monkeypatch, speed, status):
+    from coe.dashboard.pages import simulate
+    from coe.simulator.live import InterruptQueue
+
+    st = _live_st()
+    st.empty.side_effect = lambda: MagicMock()
+    st.chat_input.return_value = "M1 failed"
+    monkeypatch.setitem(sys.modules, "streamlit", st)
+    monkeypatch.setitem(sys.modules, "streamlit.errors", _errors_mod())
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    _seed_live_session(st, "demo", press=True)
+    st.session_state.update(sim_speed=speed, sim_live_active="live-clone",
+                            sim_live_instance="demo", sim_live_clock=20,
+                            sim_live_interrupt_q=InterruptQueue())
+
+    entries = [{"id": 1, "machine_name": "M1", "job_name": "J1",
+                "start_time": 25, "end_time": 40, "sequence_number": 1}]
+    monkeypatch.setattr(simulate, "_fetch_active_entries", lambda _: entries)
+
+    def walk(instance, *, start_clock, interrupt_queue, **kwargs):
+        assert (instance, start_clock) == ("live-clone", 20)
+        assert interrupt_queue.pop(start_clock) == "M1 failed"
+        yield {"event": "recovery_start", "t": 20, "live": True}
+
+        slots = st.session_state["sim_wave_slots_live"]
+        slots["hero"].metric.assert_called_once_with("Day clock", "20 min")
+        before = slots["board"].plotly_chart.call_args.args[0]
+        assert tuple(before.data[0].y) == ("M1",)
+        assert "Recovery in progress" in slots["log_hint"].caption.call_args.args[0]
+        assert "solving" in slots["log_box"].markdown.call_args.args[0]
+        if status == "COMMITTED":
+            entries[0]["machine_name"] = "M2"
+        yield {"event": "recovery", "t": 20, "status": status}
+        yield {"event": "day_end", "t": 40}
+
+    monkeypatch.setattr("coe.simulator.live.live_day", walk)
+    simulate.render()
+
+    slots = st.session_state["sim_wave_slots_live"]
+    first, final = slots["board"].plotly_chart.call_args_list
+    assert first.kwargs["key"] != final.kwargs["key"]
+    assert tuple(final.args[0].data[0].y) == ("M2" if status == "COMMITTED" else "M1",)
+    assert status in slots["log_box"].markdown.call_args.args[0]
+
+
+def test_live_playback_toggle_preserves_paused_board_and_reports_queued_input(monkeypatch):
+    from coe.dashboard.pages import simulate
+    from coe.simulator.live import InterruptQueue
+
+    st = _live_st()
+    st.empty.side_effect = lambda: MagicMock()
+    monkeypatch.setitem(sys.modules, "streamlit", st)
+    monkeypatch.setitem(sys.modules, "streamlit.errors", _errors_mod())
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    _seed_live_session(st, "demo", press=True)
+    queue = InterruptQueue()
+    st.session_state.update(sim_live_active="live-clone", sim_live_instance="demo",
+                            sim_live_clock=20, sim_live_interrupt_q=queue)
+    entries = [{"id": 1, "machine_name": "M1", "job_name": "J1",
+                "start_time": 25, "end_time": 40, "sequence_number": 1}]
+    monkeypatch.setattr(simulate, "_fetch_active_entries", lambda _: entries)
+
+    def walk(instance, *, start_clock, interrupt_queue, **kwargs):
+        expected = "M1 failed" if start_clock == 21 else None
+        assert interrupt_queue.pop(start_clock) == expected
+        yield {"event": "tick", "t": start_clock + 1}
+
+    monkeypatch.setattr("coe.simulator.live.live_day", walk)
+    simulate.render()
+    st.sidebar.button.assert_called_once()
+    pause = st.sidebar.button.call_args
+    assert pause.args[0] == "Pause"
+
+    pause.kwargs["on_click"](*pause.kwargs["args"])
+    st.chat_input.return_value = "M1 failed"
+    simulate.render()
+    resume = st.sidebar.button.call_args
+    assert resume.args[0] == "Resume"
+    assert resume.kwargs["key"] == pause.kwargs["key"]
+    assert st.session_state["sim_live_clock"] == 21
+    slots = st.session_state["sim_wave_slots_live"]
+    slots["hero"].metric.assert_called_once_with("Day clock", "21 min")
+    assert tuple(slots["board"].plotly_chart.call_args.args[0].data[0].y) == ("M1",)
+    assert "Disruption queued" in slots["log_hint"].caption.call_args.args[0]
+
+    resume.kwargs["on_click"](*resume.kwargs["args"])
+    st.chat_input.return_value = None
+    simulate.render()
+    assert st.sidebar.button.call_args.args[0] == "Pause"
+    assert st.session_state["sim_live_clock"] == 22
 
 
 def test_live_pause_holds_walk_state(monkeypatch, request):
@@ -459,7 +546,7 @@ def test_live_pause_holds_walk_state(monkeypatch, request):
     # 2. Pause press → live-lane flag set, info surfaced, page RETURNS
     #    normally (no st.stop after a paint: orphans the element tree)
     #    and paints the FULL history (scrollback restored).
-    st.sidebar._col_pause.button = MagicMock(return_value=True)
+    _click_playback(st)
     simulate.render()
     assert st.session_state["sim_live_paused"] is True
     assert any("Paused" in str(c.args[0])
@@ -470,7 +557,6 @@ def test_live_pause_holds_walk_state(monkeypatch, request):
         "paused paint must start from the day's first event (full log)"
 
     # 3. Paused render (no press): idle hold — clock and feed unchanged.
-    st.sidebar._col_pause.button = MagicMock(return_value=False)
     st.empty.return_value.markdown.reset_mock()
     st.empty.return_value.caption.reset_mock()
     simulate.render()
@@ -495,13 +581,12 @@ def test_live_resume_continues(monkeypatch, request):
     feed_1 = list(st.session_state["sim_feed_live"])
     clock_1 = st.session_state["sim_live_clock"]
 
-    st.sidebar._col_pause.button = MagicMock(return_value=True)
+    _click_playback(st)
     simulate.render()
     assert st.session_state["sim_live_paused"] is True
 
     # Resume press → flag cleared, walk continues from sim_live_clock.
-    st.sidebar._col_pause.button = MagicMock(return_value=False)
-    st.sidebar._col_run.button = MagicMock(return_value=True)
+    _click_playback(st)
     simulate.render()
     assert st.session_state["sim_live_paused"] is False
     assert len(st.session_state["sim_feed_live"]) > len(feed_1)
@@ -597,8 +682,6 @@ def test_lane_feeds_are_scoped_and_survive_switches(
                                  else "Scripted replay")
     st.sidebar.selectbox = MagicMock(return_value=30)   # pace law 30x
     st.chat_input = MagicMock(return_value=None)
-    st.sidebar._col_run.button = MagicMock(return_value=False)
-    st.sidebar._col_pause.button = MagicMock(return_value=False)
 
     # 1. Scripted lane (manual_entry): run the tiny script under A3 —
     #    a Run press starts the scheduled-interrupt day. The scripted
@@ -615,7 +698,7 @@ def test_lane_feeds_are_scoped_and_survive_switches(
                         lambda *a, **kw: {"status": "COMMITTED",
                                           "state": types.SimpleNamespace(
                                               committed_version_id=None)})
-    st.sidebar._col_run.button = MagicMock(return_value=True)   # Run press
+    st.session_state["sim_run_pressed"] = True
     sim_page.render()
     scripted_feed = list(st.session_state["sim_feed_scripted"])
     assert scripted_feed
@@ -625,7 +708,6 @@ def test_lane_feeds_are_scoped_and_survive_switches(
     #    show the scripted lines and its feed stays empty, while the
     #    scripted feed is retained untouched.
     st.empty.return_value.markdown.reset_mock()
-    st.sidebar._col_run.button = MagicMock(return_value=False)  # no press
     st.session_state["sim_mode"] = "live"
     sim_page.render()
     assert st.session_state["sim_feed_live"] == []
@@ -878,10 +960,6 @@ def test_scripted_lane_reuses_live_walker(
     request.addfinalizer(get_settings.cache_clear)
 
     # A3 sidebar wiring: the stub buttons must not evaluate truthy —
-    # an unwired col_pause.button MagicMock reads "pressed" and eats
-    # the walk through the paused path (same probe as the other lanes).
-    st.sidebar._col_run.button = MagicMock(return_value=False)
-    st.sidebar._col_pause.button = MagicMock(return_value=False)
 
     st.session_state["instance"] = _baseline_instance()  # committed board
     st.session_state["sim_mode"] = "scripted"

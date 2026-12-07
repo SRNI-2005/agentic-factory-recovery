@@ -15,7 +15,9 @@ import json
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from coe.agents.evidence import EvidenceHold, bind_report, linked_event
 from coe.agents.records import (
+    _RESOURCE_FIELD,
     RecordValidationError,
     check_narrative_ids,
     parse_disruption_record,
@@ -47,10 +49,11 @@ reference clock given in the prompt; occurred_at is an absolute minute. \
 The report may use natural language names (e.g. "machine one", "press 01") \
 only when no explicit identifier token appears: map those loosely to the \
 matching valid identifier. If the report names an explicit identifier \
-(e.g. "MC-04", "M3", "W10", "MAT-001"): first find the valid identifier \
-with the SAME trailing digits ("MC-04" matches machine M4; "MAT-1" \
-matches MAT-001). Bind to that one and output it. If NO valid identifier \
-shares those digits, reject — output {"error":"unknown resource <id>"} \
+(e.g. "MC-04", "M3", "W10", "MAT-001"): use the exact valid identifier, \
+ignoring case. For aliases, find the unique valid identifier of the same \
+resource kind with the SAME trailing digits ("MC-04" matches machine M4; \
+"MAT-1" matches MAT-001). Bind to that one and output it. If the identifier \
+does not resolve, reject — output {"error":"unknown resource <id>"} \
 — and NEVER substitute a different identifier for it (§4.1 layer 3)."""
 
 
@@ -149,7 +152,8 @@ def _instance_row(session, name):
 
 def run_translate(state: RecoveryState, *, client,
                   max_retries: int | None = None,
-                  record_parser=None, incomplete_parser=None, prompt_addendum: str = "") -> RecoveryState:
+                  record_parser=None, incomplete_parser=None, prompt_addendum: str = "",
+                  ground_resource: bool = False) -> RecoveryState:
     settings = get_settings()
     retries = (settings.llm_max_retries if max_retries is None
                else max_retries)
@@ -158,11 +162,37 @@ def run_translate(state: RecoveryState, *, client,
         clock = resolve_reference_clock(session, inst_row.id,
                                         state.reference_clock)
         valid_ids = _fetch_valid_ids(session, inst_row.id)
+        binding = None
+        linked = None
+        if ground_resource:
+            try:
+                linked_binding = None
+                if state.evidence_message_id:
+                    linked = linked_event(session, inst_row.id, state.evidence_message_id)
+                    kind = linked.get("resource_kind") or "MACHINE"
+                    linked_binding = (kind, linked[_RESOURCE_FIELD[kind]])
+                binding = bind_report(
+                    state.narrative, valid_ids,
+                    aliases=settings.recovery_resource_aliases.get(state.instance_name),
+                    linked=linked_binding)
+            except EvidenceHold as exc:
+                return state.model_copy(update={"ingest_allowed": False,
+                                                "clarification_question": str(exc),
+                                                "reference_clock": clock})
+            except RecordValidationError as exc:
+                raise TranslationFailed(state.narrative, str(exc)) from exc
         feedback = ""
         for attempt in range(1 + retries):
             system, user = build_translate_messages(
                 state.narrative, state.instance_name, clock,
                 valid_ids=valid_ids)
+            if binding:
+                user = f"Confirmed resource: {binding[0]} {binding[1]}\n" + user
+            if linked:
+                fields = ("event_type", "occurred_at", "estimated_downtime", "estimated_absence", "quantity")
+                facts = {field: linked[field] for field in fields if field in linked}
+                system += ("\nUse these linked telemetry fields when the report does not "
+                           f"specify them explicitly: {json.dumps(facts, sort_keys=True)}.")
             try:
                 raw = client.complete(system=system + prompt_addendum, user=user + feedback)
             except Exception as exc:      # client transport failure
@@ -186,6 +216,19 @@ def run_translate(state: RecoveryState, *, client,
                     instance_name=state.instance_name)
                 check_narrative_ids(
                     record, narrative=state.narrative, valid_ids=valid_ids)
+                if binding:
+                    bound_kind, bound_id = binding
+                    if (record["kind"], record.get(_RESOURCE_FIELD[bound_kind])) != binding:
+                        raise RecordValidationError(
+                            f"the evidence identifies {bound_id} as the affected resource")
+                if linked and any(record.get(field) != linked.get(field)
+                                  for field in fields):
+                    return state.model_copy(update={
+                        "ingest_allowed": False, "reference_clock": clock,
+                        "clarification_question": (
+                            "The report disagrees with linked telemetry about the time, "
+                            "duration, or event type. Confirm the incident details."),
+                    })
             except (ValueError, ValidationError, RecordValidationError) \
                     as exc:
                 feedback = (f"\n\nYour previous output was rejected: "
@@ -197,10 +240,13 @@ def run_translate(state: RecoveryState, *, client,
                                     feedback.strip() or "unknown error")
 
     # No writes here — ingestion belongs to the `ingest` node (§3.1).
-    return state.model_copy(update={
+    updates = {
         "disruption_record": record,
         "reference_clock": clock,
-    })
+    }
+    if linked:
+        updates["source_message_id"] = state.evidence_message_id
+    return state.model_copy(update=updates)
 
 
 def run_ingest(state: RecoveryState) -> RecoveryState:

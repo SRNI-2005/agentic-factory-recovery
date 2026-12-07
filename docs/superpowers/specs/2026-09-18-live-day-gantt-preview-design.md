@@ -308,3 +308,9 @@ the only difference is one has a text box and the other a file import."
 5. Acceptance: opening the two page lanes yields the same element
    sequence except the input card; page logs format/flow are the same
    walker's (one chunk per pass, live dwell); day ends at horizon.
+6. During recovery, both lanes show the paused clock, the last committed
+   chart, and progress in the existing log. Once recovery returns, the
+   same slots show the active schedule and the recovery outcome.
+7. Both lanes use one Pause/Resume button and keep the current board visible
+   while paused. Live-day disruptions submitted while paused are queued, with
+   feedback in the log until Resume starts recovery.

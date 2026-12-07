@@ -240,6 +240,7 @@ def _run_recover(args, client=None) -> None:
     outcome = execute_recovery(
         args.instance, trigger="CLI", narrative=narrative,
         reference_clock=args.at,
+        evidence_message_id=getattr(args, "evidence_message_id", None),
         client=client,
         lock_wait=s.recovery_lock_wait_seconds)
     st = outcome["state"]
@@ -247,6 +248,8 @@ def _run_recover(args, client=None) -> None:
     print(f"recovery {args.instance}: status={outcome['status']} "
           f"solver={sol.get('status')} makespan={sol.get('makespan')} "
           f"version={st.committed_version_id} run_id={outcome['run_id']}")
+    if getattr(st, "clarification_question", None):
+        print(st.clarification_question)
     if outcome["status"] != "COMMITTED":
         raise SystemExit(f"recovery ended {outcome['status']}")
 
@@ -668,6 +671,8 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--narrative", default=None)
     rec.add_argument("--narrative-file", default=None, dest="narrative_file")
     rec.add_argument("--at", type=int, default=None)
+    rec.add_argument("--evidence-message-id", default=None,
+                     help="link a telemetry event for this incident")
     _weight_args(rec)
 
     ex = sub.add_parser("explain", help="explain the active schedule version")

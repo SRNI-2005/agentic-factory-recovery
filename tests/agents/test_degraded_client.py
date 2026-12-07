@@ -49,10 +49,23 @@ def test_translate_machine_failure_binds_digits():
     assert out["narrative_excerpt"] == "MC-04 gearbox seized"
 
 
+def test_translate_lowercase_machine_id():
+    out = json.loads(DegradedLLMClient().complete(
+        system=TRANSLATE_SYS, user=_user("m3 is not working")))
+    assert out["machine_id"] == "M3"
+    assert out["event_type"] == "FAILURE"
+
+
+def test_translate_requires_a_resource_identifier():
+    out = json.loads(DegradedLLMClient().complete(
+        system=TRANSLATE_SYS, user=_user("the machine is not working")))
+    assert out == {"error": "include a resource ID such as M3, W3, or MAT-001"}
+
+
 def test_translate_worker_return():
     out = json.loads(DegradedLLMClient().complete(
         system=TRANSLATE_SYS,
-        user=_user("W3 is back, fully available again", clock=600)))
+        user=_user("w3 is back, fully available again", clock=600)))
     assert out["kind"] == "WORKER"
     assert out["worker_id"] == "W3"
     assert out["event_type"] == "WORKER_RETURN"
@@ -72,7 +85,7 @@ def test_translate_material_shortage_and_restock():
     c = DegradedLLMClient()
     short = json.loads(c.complete(
         system=TRANSLATE_SYS,
-        user=_user("MAT-001 bin is empty, line stuck")))
+        user=_user("mat-001 bin is empty, line stuck")))
     assert short["kind"] == "MATERIAL"
     assert short["material_sku"] == "MAT-001"
     assert short["event_type"] == "MATERIAL_SHORTAGE"
@@ -80,6 +93,29 @@ def test_translate_material_shortage_and_restock():
         system=TRANSLATE_SYS,
         user=_user("MAT-001 delivery arrived at the dock")))
     assert restock["event_type"] == "MATERIAL_RESTOCK"
+
+
+@pytest.mark.parametrize(("report", "expected"), [
+    ("w3 is unavailable again", {"event_type": "WORKER_ABSENT"}),
+    ("w3 absent for 30 minutes",
+     {"event_type": "WORKER_ABSENT", "estimated_absence": 30}),
+    ("mat-001 shortage, delivery is stuck", {"event_type": "MATERIAL_SHORTAGE"}),
+    ("mat-001 was restocked", {"event_type": "MATERIAL_RESTOCK"}),
+    ("m3 maintenance for 30 minutes",
+     {"event_type": "MAINTENANCE", "estimated_downtime": 30}),
+    ("Machine M3 down for maintenance — about 2 hours",
+     {"event_type": "MAINTENANCE", "estimated_downtime": 120}),
+    ("M3 / MC-03 gearbox seized", {"event_type": "FAILURE", "machine_id": "M3"}),
+])
+def test_translate_resource_edge_cases(report, expected):
+    out = json.loads(DegradedLLMClient().complete(system=TRANSLATE_SYS, user=_user(report)))
+    assert {key: out.get(key) for key in expected} == expected
+
+
+@pytest.mark.parametrize("report", ["m3 and m4 both failed", "m3 failed and w4 is absent"])
+def test_translate_rejects_multiple_resources(report):
+    out = json.loads(DegradedLLMClient().complete(system=TRANSLATE_SYS, user=_user(report)))
+    assert "one resource" in out.get("error", "")
 
 
 def test_translate_unknown_token_rejects():

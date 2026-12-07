@@ -176,3 +176,13 @@ def test_cross_resource_token_mismatch_rejected(clean_db):
             record, narrative="M3 down", valid_ids={"machines": ["M3"],
                                                     "workers": ["W3", "W5"],
                                                     "materials": []})
+
+
+@pytest.mark.parametrize("narrative", ["m3 and m4 both failed", "m3 failed and w4 is absent"])
+def test_provider_record_cannot_drop_a_named_resource(narrative):
+    from coe.agents.records import RecordValidationError, check_narrative_ids
+
+    with pytest.raises(RecordValidationError, match="one resource"):
+        check_narrative_ids(
+            _machine(machine_id="M3"), narrative=narrative,
+            valid_ids={"machines": ["M3", "M4"], "workers": ["W4"]})

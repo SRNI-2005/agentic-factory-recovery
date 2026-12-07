@@ -680,6 +680,14 @@ def _hint_from_solution(model, payload, ctx_a: dict, ctx_b: dict,
 
 def solve(payload: dict) -> dict:
     t0 = time.monotonic()
+    reference_clock = payload.get("reference_clock")
+    if reference_clock is not None:
+        # Both solve phases and their hints use the same release bounds.
+        # Keep the original release times in the persisted payload.
+        payload = {**payload, "jobs": [
+            {**job, "release_time": max(job["release_time"], reference_clock)}
+            for job in payload["jobs"]
+        ]}
     cfg = payload["config"]
     _validate_config(cfg)
     alpha = float(cfg["alpha"])
