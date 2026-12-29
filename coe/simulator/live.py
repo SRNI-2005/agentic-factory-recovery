@@ -161,8 +161,26 @@ def live_day(instance_name: str, *, speed: int | str = "instant",
                 result = execute_recovery(
                     instance_name, trigger="CLI", narrative=narration,
                     reference_clock=t, client=client)
-                yield {"event": "recovery", "t": t, "kind": "NARRATIVE",
-                       "status": result["status"]}
+                outcome = {"event": "recovery", "t": t, "kind": "NARRATIVE",
+                           "status": result["status"]}
+                version_id = getattr(result.get("state"), "committed_version_id", None)
+                if outcome["status"] == "COMMITTED" and version_id is not None:
+                    from coe.agents.nodes.explain import compute_diff
+                    from coe.db.models.schedule import ScheduleVersion
+
+                    with Session(engine) as session:
+                        version = session.get(ScheduleVersion, version_id)
+                        if version is not None and version.parent_version_id is not None:
+                            parent = session.get(ScheduleVersion, version.parent_version_id)
+                            if parent is not None:
+                                diff = compute_diff(session, version, parent)
+                                outcome["machine_moves"] = [
+                                    (move["operation_id"], move["from"]["machine_id"],
+                                     move["to"]["machine_id"])
+                                    for move in diff["moved_operations"]
+                                    if move["from"]["machine_id"] != move["to"]["machine_id"]
+                                ]
+                yield outcome
                 continue    # next tick derives from the NEW active version
 
             if nxt is None:

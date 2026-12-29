@@ -4,6 +4,9 @@ import random
 from pathlib import Path
 from uuid import uuid4
 
+from coe.agents.nodes.strategy import _SYSTEM_PROMPT as _STRATEGY_PROMPT
+from coe.agents.nodes.translate import _extract_json, build_translate_messages
+
 _MACHINE_CASES = [
     ("MC-04 gearbox seized mid-shift, sparks everywhere",
      {"event_type": "FAILURE", "severity": "HIGH",
@@ -128,6 +131,16 @@ def _load_cases(corpus_dir: Path) -> list[dict]:
     return [json.loads(line) for line in (corpus_dir / "corpus.jsonl").read_text().splitlines()]
 
 
+def _translation_messages(case: dict) -> tuple[str, str]:
+    resources = case["resources"]
+    # The seed corpus supplies its reference minute through occurred_at, as in factory replay.
+    return build_translate_messages(
+        case["narrative"], f"bench-{case['case_id']}", case["ground_truth"]["occurred_at"],
+        valid_ids={"machines": resources["machines"], "workers": resources["workers"],
+                   "materials": resources["skus"]},
+    )
+
+
 class ScriptedFidelityClient:
     """Echo authored corpus records to exercise the fidelity harness offline."""
 
@@ -135,14 +148,14 @@ class ScriptedFidelityClient:
 
     def __init__(self, corpus_dir: Path):
         cases = _load_cases(corpus_dir)
-        self._records = {case["narrative"]: case["ground_truth"] for case in cases}
-        if not cases or len(self._records) != len(cases):
+        if not cases or len({case["narrative"] for case in cases}) != len(cases):
             raise ValueError("scripted fidelity requires a nonempty corpus with unique narratives")
+        self._records = {_translation_messages(case): case["ground_truth"] for case in cases}
 
     def complete(self, *, system: str, user: str) -> str:
-        if system == "translate":
-            return json.dumps(self._records[user])
-        if system == "strategy":
+        if (system, user) in self._records:
+            return json.dumps(self._records[system, user])
+        if system == _STRATEGY_PROMPT:
             return '{"candidates": [], "final": true}'
         if system == "explain":
             return "Scripted explanation."
@@ -181,9 +194,11 @@ _OK_STATUSES = ("OPTIMAL", "FEASIBLE")
 def _strategy_ask(client, case: dict) -> tuple[bool, list]:
     """Mid-pipeline candidate proposal; schema-shaped plans only."""
     ask = json.dumps({"instance": f"bench-{case['case_id']}",
-                      "narrative": case["narrative"]}, sort_keys=True)
+                      "db_facts": {"narrative": case["narrative"],
+                                   "resources": case["resources"], "jobs": []},
+                      "prior_verdicts": []}, sort_keys=True)
     try:
-        proposal = json.loads(client.complete(system="strategy", user=ask))
+        proposal = _extract_json(client.complete(system=_STRATEGY_PROMPT, user=ask))
         if not isinstance(proposal.get("candidates"), list) \
                 or not isinstance(proposal.get("final"), bool):
             raise ValueError("missing candidates/final fields")
@@ -237,7 +252,8 @@ def run_fidelity(corpus_dir: Path, *, client,
         # --- translation leg -------------------------------------------
         inst = f"bench-{case['case_id']}"
         truth = dict(case["ground_truth"], instance_id=inst)
-        raw = client.complete(system="translate", user=case["narrative"])
+        system, user = _translation_messages(case)
+        raw = client.complete(system=system, user=user)
         # Each prepared case exists only inside this validation transaction.
         # Closing the session rolls back its rows on success and on failure.
         with Session(engine) as session:
@@ -245,7 +261,7 @@ def run_fidelity(corpus_dir: Path, *, client,
                 inst = f"bench-fidelity-{uuid4().hex}"
                 materialize_case(case, inst, session=session)
             try:
-                data = json.loads(raw)
+                data = _extract_json(raw)
                 # The harness binds the translated disruption to its case.
                 data["instance_id"] = inst
                 got = parse_disruption_record(data).model_dump()

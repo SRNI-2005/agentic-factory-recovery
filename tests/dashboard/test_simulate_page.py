@@ -462,7 +462,8 @@ def test_typed_disruption_keeps_board_and_status_visible_during_recovery(
         assert "solving" in slots["log_box"].markdown.call_args.args[0]
         if status == "COMMITTED":
             entries[0]["machine_name"] = "M2"
-        yield {"event": "recovery", "t": 20, "status": status}
+        yield {"event": "recovery", "t": 20, "status": status,
+               "machine_moves": [("J1-O1", "M1", "M2")]}
         yield {"event": "day_end", "t": 40}
 
     monkeypatch.setattr("coe.simulator.live.live_day", walk)
@@ -472,7 +473,9 @@ def test_typed_disruption_keeps_board_and_status_visible_during_recovery(
     first, final = slots["board"].plotly_chart.call_args_list
     assert first.kwargs["key"] != final.kwargs["key"]
     assert tuple(final.args[0].data[0].y) == ("M2" if status == "COMMITTED" else "M1",)
-    assert status in slots["log_box"].markdown.call_args.args[0]
+    feed = slots["log_box"].markdown.call_args.args[0]
+    assert status in feed
+    assert ("J1-O1 M1 → M2" in feed) == (status == "COMMITTED")
 
 
 def test_live_playback_toggle_preserves_paused_board_and_reports_queued_input(monkeypatch):

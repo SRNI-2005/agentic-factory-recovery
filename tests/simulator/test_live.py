@@ -60,7 +60,7 @@ def test_unidentified_disruption_holds_playback_at_report_minute(clean_db):
 
 def test_lowercase_machine_failure_switches_board_to_recovery(clean_db):
     from coe.agents.degraded_client import DegradedLLMClient
-    from coe.dashboard.pages.simulate import _fetch_active_entries
+    from coe.dashboard.pages.simulate import _feed_line, _fetch_active_entries
     from coe.db.models.fjsp import Machine
     from coe.db.session import session_scope
     from coe.simulator.live import InterruptQueue, live_day
@@ -89,6 +89,10 @@ def test_lowercase_machine_failure_switches_board_to_recovery(clean_db):
         entry["version_id"] for entry in before)
     assert {entry["machine_name"] for entry in after} == {"M0"}
     assert all(entry["start_time"] >= 2 for entry in after)
+    line = _feed_line(outcome)
+    assert "✓ COMMITTED" in line
+    assert "J-A-O1 M3 → M0" in line
+    assert "J-B-O1 M3 → M0" in line
 
 
 def test_timed_machine_maintenance_commits_bounded_downtime(clean_db):

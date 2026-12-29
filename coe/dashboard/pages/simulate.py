@@ -181,6 +181,10 @@ def _feed_line(chunk: dict, instance: str | None = None) -> str:
         status = chunk.get("status", "?")
         mark = ("✓ COMMITTED" if status == "COMMITTED" else f"✗ {status}")
         detail = f"recovery NARRATIVE — {mark}"
+        if status == "COMMITTED" and "machine_moves" in chunk:
+            moves = ", ".join(f"{op} {old} → {new}"
+                              for op, old, new in chunk["machine_moves"])
+            detail += f" · {moves or 'No machine changes'}"
     elif ev == "day_end":
         detail = "day_end"
     else:
@@ -388,10 +392,13 @@ def _render_live(instance_name: str, llm_client_factory, speed,
     # a collapsible dropdown that replays open/close presentation on
     # every paced rerender. The painted log is the walk's feedback.
     def _record(chunk: dict) -> None:
-        key = (chunk.get("t"), chunk.get("event"))
-        if key in st.session_state["sim_seen"]:
-            return
-        st.session_state["sim_seen"].add(key)
+        event = chunk.get("event")
+        # Each recovery consumes an interrupt, including when several share a minute.
+        if event not in ("recovery_start", "recovery"):
+            key = (chunk.get("t"), event)
+            if key in st.session_state["sim_seen"]:
+                return
+            st.session_state["sim_seen"].add(key)
         if (chunk.get("event") == "recovery"
                 and chunk.get("status") == "COMMITTED"):
             # FINAL-REVIEW FIX 2': the board changed — clear BEFORE the

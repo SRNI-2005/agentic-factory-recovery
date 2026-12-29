@@ -37,25 +37,39 @@ def test_translation_metrics_perfect_on_canned_truth(clean_db, tmp_path):
         materialize_case,
         run_fidelity,
     )
+    from coe.agents.nodes.strategy import _SYSTEM_PROMPT as strategy_prompt
+    from coe.agents.nodes.translate import build_translate_messages
 
     corpus = generate_corpus(42, tmp_path)
     cases = [json.loads(x) for x in
              (corpus / "corpus.jsonl").read_text().splitlines()]
 
-    # Fake client echoes each ground truth back verbatim -> perfect score.
+    # Valid JSON in code fences should score the same as bare JSON.
     responses = []
     for c in cases:
         materialize_case(c, f"bench-{c['case_id']}")
-        responses.append(json.dumps(c["ground_truth"]))
-        responses.append('{"candidates": [], "final": true}')  # strategy ask
+        responses.append(f"```json\n{json.dumps(c['ground_truth'])}\n```")
+        responses.append('```json\n{"candidates": [], "final": true}\n```')
         responses.append("ok.")                                # explain ask
-    report = run_fidelity(corpus, client=FakeLLMClient(responses),
+    client = FakeLLMClient(responses)
+    report = run_fidelity(corpus, client=client,
                           strategy_solver=_strategy_stub,
                           solve_budget_seconds=5)
+    for index, case in enumerate(cases):
+        resources = case["resources"]
+        system, user = build_translate_messages(
+            case["narrative"], f"bench-{case['case_id']}",
+            case["ground_truth"]["occurred_at"],
+            valid_ids={"machines": resources["machines"], "workers": resources["workers"],
+                       "materials": resources["skus"]},
+        )
+        assert client.calls[3 * index] == (user, system)
+        assert client.calls[3 * index + 1][1] == strategy_prompt
     tr = report["translation"]["aggregate"]
     assert tr["exact_match_rate"] == 1.0
     assert tr["corpus_pass_rate"] == 1.0
     st = report["strategy"]
+    assert st["validity_rate"] == 1.0
     assert st["measured"] is True          # solver injected => rates real
     assert st["non_degradation_rate"] == 1.0
     assert report["threshold_met"] is True
